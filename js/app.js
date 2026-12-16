@@ -241,35 +241,43 @@ async function initSupabase() {
 
 async function fetchSupabaseUsers() {
     if (!supabaseClient || !navigator.onLine) return;
-    const { data, error } = await supabaseClient
-        .from('app_users')
-        .select('*')
-        .order('created_at', { ascending: true });
+    try {
+        const { data, error } = await supabaseClient
+            .from('app_users')
+            .select('*')
+            .order('created_at', { ascending: true });
 
-    if (!error && Array.isArray(data) && data.length > 0) {
-        saveLocalUsers(data.map(dbRowToUser));
-        if (currentUser && currentUser.role === 'admin') {
-            renderAdminUsers();
+        if (!error && Array.isArray(data) && data.length > 0) {
+            saveLocalUsers(data.map(dbRowToUser));
+            if (currentUser && currentUser.role === 'admin') {
+                renderAdminUsers();
+            }
         }
+    } catch {
+        // Fallback to cached local users
     }
 }
 
 async function fetchSupabaseQueue() {
     if (!supabaseClient || !navigator.onLine) return;
-    const { data, error } = await supabaseClient
-        .from('itineraries')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(100);
+    try {
+        const { data, error } = await supabaseClient
+            .from('itineraries')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(100);
 
-    if (!error && Array.isArray(data)) {
-        saveQueue(data.map(dbRowToItem));
-        if (currentUser && currentUser.role === 'coadmin') {
-            renderCoAdminQueue();
+        if (!error && Array.isArray(data)) {
+            saveQueue(data.map(dbRowToItem));
+            if (currentUser && currentUser.role === 'coadmin') {
+                renderCoAdminQueue();
+            }
+            if (currentUser && currentUser.role === 'admin') {
+                renderAdminStats();
+            }
         }
-        if (currentUser && currentUser.role === 'admin') {
-            renderAdminStats();
-        }
+    } catch {
+        // Fallback to cached local queue
     }
 }
 
