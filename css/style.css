@@ -1,0 +1,126 @@
+/* ==========================================================================
+   DPWH Itinerary of Travel Generator - Stylesheet
+   ========================================================================== */
+
+@page {
+    size: A4 portrait;
+    margin: 0;
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    background-color: #f1f5f9;
+}
+
+body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    color: #0f172a;
+}
+
+/* Printable A4 Page Calibration */
+.page {
+    width: 210mm;
+    height: 297mm;
+    margin: 20px auto;
+    padding: 15mm 18mm 15mm 18mm;
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+
+    /* Base Document Font: Times New Roman, 10pt */
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 10pt;
+    color: #000000;
+    line-height: 1.35;
+}
+
+.page-content {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Forms Grid & Table Cell Formatting */
+.grid-table {
+    border: 2px solid #000;
+    border-collapse: collapse;
+    width: 100%;
+}
+
+.grid-table th,
+.grid-table td {
+    border: 1px solid #000;
+    padding: 6px 8px;
+    font-size: 10pt;
+    vertical-align: middle;
+}
+
+.checkbox-box {
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid #000;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 10pt;
+    line-height: 1;
+}
+
+/* CSS Print Mode Overrides */
+@media print {
+    body {
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .no-print {
+        display: none !important;
+    }
+
+    .main-layout {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .preview-container {
+        display: block !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+    }
+
+    .page {
+        margin: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        width: 210mm !important;
+        height: 297mm !important;
+        padding: 15mm 18mm 15mm 18mm !important;
+        break-after: page;
+        page-break-after: always;
+        position: relative !important;
+        overflow: visible !important;
+    }
+
+    .page:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+}
