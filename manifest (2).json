@@ -1,0 +1,25 @@
+{
+  "name": "DPWH Itinerary of Travel Generator",
+  "short_name": "DPWH Itinerary",
+  "description": "Offline-first PWA for generating and printing DPWH Southern Mindoro DEO Itinerary of Travel forms.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f172a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "DP_2.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "DP_2.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
