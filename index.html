@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DPWH - Itinerary of Travel Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-slate-100 min-h-screen">
+
+    <!-- Top Navigation Controls Bar (No Print) -->
+    <header class="no-print bg-slate-900 text-white sticky top-0 z-50 border-b border-slate-800 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-500 text-slate-950 p-2 rounded-lg font-black text-lg flex items-center justify-center">
+                    <i class="ph-bold ph-files"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold leading-tight">Itinerary of Travel Generator</h1>
+                    <p class="text-xs text-slate-400">DPWH Southern Mindoro DEO</p>
+                </div>
+            </div>
+
+            <!-- Mode Switcher Tabs -->
+            <div class="flex bg-slate-800 p-1 rounded-lg border border-slate-700">
+                <button id="btnModeDriver" onclick="switchMode('driver')" class="px-3.5 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 bg-amber-500 text-slate-950 shadow">
+                    <i class="ph-bold ph-steering-wheel text-sm"></i> Driver Itinerary
+                </button>
+                <button id="btnModePermanent" onclick="switchMode('permanent')" class="px-3.5 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 text-slate-300 hover:text-white">
+                    <i class="ph-bold ph-calendar-check text-sm"></i> Permanent Itinerary
+                </button>
+                <button id="btnModeStaff" onclick="switchMode('staff')" class="px-3.5 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 text-slate-300 hover:text-white">
+                    <i class="ph-bold ph-user-gear text-sm"></i> Standard Staff Itinerary
+                </button>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 shadow transition-all active:scale-95">
+                    <i class="ph-bold ph-printer text-base"></i> Print / Save as PDF
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <div class="main-layout max-w-7xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left Control Pane (No Print) -->
+        <div class="no-print lg:col-span-4 space-y-5">
+
+            <!-- Active Dashboard Status Banner -->
+            <div id="modeBanner" class="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-xl flex items-center justify-between shadow-sm">
+                <div class="flex items-center gap-2.5">
+                    <i id="modeIcon" class="ph-bold ph-steering-wheel text-amber-600 text-lg"></i>
+                    <div>
+                        <div id="modeTitle" class="text-xs font-extrabold uppercase tracking-wider">Driver Dashboard Mode</div>
+                        <div id="modeSub" class="text-[11px] text-amber-700">3-Tier Signatory Layout (Requestor, Recommender, Approver)</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Travel Details Pane -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2 border-b pb-2">
+                    <i class="ph-bold ph-calendar-blank text-blue-600"></i> Travel Details
+                </h2>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Travel Date</label>
+                    <input type="date" id="inputDate" value="2026-09-30" class="w-full text-xs p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none" onchange="updateForm()">
+                </div>
+
+                <!-- Destination Pickers (From / To) -->
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Destination (From)</label>
+                        <select id="pickerFrom" class="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer" onchange="updateForm()">
+                            <!-- Populated via js/app.js -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Destination (To)</label>
+                        <select id="pickerTo" class="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer" onchange="updateForm()">
+                            <!-- Populated via js/app.js -->
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Purpose</label>
+                    <textarea id="inputPurpose" rows="3" class="w-full text-xs p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none" oninput="updateForm()">Inspection of various Projects with COA</textarea>
+                </div>
+            </div>
+
+            <!-- Signatories Pickers Pane -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2 border-b pb-2">
+                    <i class="ph-bold ph-pen-nib text-blue-600"></i> Signatories Picker
+                </h2>
+                
+                <!-- Requestor Dropdown -->
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-bold text-slate-800" id="labelRequestor">1. Requestor / Driver ("Very truly yours")</label>
+                    <select id="pickerRequestor" class="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded font-semibold text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer" onchange="handleSignatoryChange()">
+                        <!-- Populated via js/app.js -->
+                    </select>
+                </div>
+
+                <!-- Recommending Officer Dropdown (Shown in Driver and Permanent modes) -->
+                <div id="recommenderContainer" class="space-y-1.5 pt-2 border-t">
+                    <label class="block text-xs font-bold text-slate-800">2. Recommending Officer ("RECOMMENDED BY:")</label>
+                    <select id="pickerRecommender" class="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded font-semibold text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer" onchange="handleSignatoryChange()">
+                        <!-- Populated via js/app.js -->
+                    </select>
+                </div>
+
+                <!-- Approving Officer Dropdown -->
+                <div class="space-y-1.5 pt-2 border-t">
+                    <label class="block text-xs font-bold text-slate-800" id="labelApprover">3. Approving Officer ("APPROVED BY:")</label>
+                    <select id="pickerApprover" class="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded font-semibold text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer" onchange="handleSignatoryChange()">
+                        <!-- Populated via js/app.js -->
+                    </select>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Right Pane: Live Printable Document Preview -->
+        <div class="preview-container lg:col-span-8 flex justify-center overflow-x-auto">
+            <div>
+                <section class="page">
+
+                    <div class="page-content">
+                        
+                        <!-- Header Block: DP_2.png Logo + Centered DPWH Header Text -->
+                        <div class="flex items-center justify-between pb-2 mb-2">
+                            <div class="w-20 h-20 flex items-center justify-center shrink-0">
+                                <img src="DP_2.png" alt="DPWH Logo" class="w-20 h-20 object-contain" onerror="this.onerror=null; this.src='https://placehold.co/80x80/020b66/ffffff?text=DPWH';">
+                            </div>
+                            <div class="text-center flex-1 px-2">
+                                <div class="text-[10pt] leading-tight font-normal">Republic of the Philippines</div>
+                                <div class="text-[10pt] leading-tight font-normal uppercase mt-0.5">DEPARTMENT OF PUBLIC WORKS AND HIGHWAYS</div>
+                                <div class="text-[10pt] font-bold tracking-wider uppercase mt-0.5">SOUTHERN MINDORO DISTRICT ENGINEERING OFFICE</div>
+                                <div class="text-[10pt] font-normal mt-0.5">Dangay, Roxas, Oriental Mindoro</div>
+                            </div>
+                            <div class="w-20 h-20 shrink-0"></div>
+                        </div>
+
+                        <!-- Document Title -->
+                        <div class="text-center my-3">
+                            <h1 id="docTitle" class="text-[12pt] font-bold tracking-wider uppercase inline-block">ITINERARY OF TRAVEL</h1>
+                        </div>
+
+                        <!-- Recipient & Document Date Section -->
+                        <div class="flex justify-between items-start my-3 text-[10pt]">
+                            <div class="space-y-0.5">
+                                <div class="font-normal">The District Engineer</div>
+                                <div class="font-normal">DPWH, Roxas, Oriental Mindoro</div>
+                            </div>
+                            <div class="text-right space-y-0.5 min-w-[150px]">
+                                <div id="dispDocDate" class="font-normal underline text-center">September 30, 2026</div>
+                                <div class="text-[9pt] font-bold text-center tracking-widest mt-0.5">DATE</div>
+                            </div>
+                        </div>
+
+                        <div class="text-[10pt] my-2">Ma'am,</div>
+
+                        <div class="text-[10pt] text-center my-3 leading-relaxed">
+                            I have the honor to request authority to travel for the period stated below:
+                        </div>
+
+                        <!-- Main Itinerary Table -->
+                        <table class="grid-table my-2">
+                            <thead>
+                                <tr class="text-center font-bold text-[10pt] bg-slate-50">
+                                    <th style="width: 22%;">DATE</th>
+                                    <th style="width: 14%;">TIME (Expected)<br>DEPARTURE<br><span class="font-normal text-[9pt]">AM</span></th>
+                                    <th style="width: 14%;">TIME (Expected)<br>ARRIVAL<br><span class="font-normal text-[9pt]">PM</span></th>
+                                    <th style="width: 25%;">DESTINATION</th>
+                                    <th style="width: 25%;">PURPOSE</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="text-[10pt]" style="height: 140px;">
+                                    <td id="dispTravelDate" class="text-center align-middle px-2">September 30, 2026</td>
+                                    <td id="dispDeparture" class="text-center align-middle px-1"></td>
+                                    <td id="dispArrival" class="text-center align-middle px-1"></td>
+                                    <td id="dispDestination" class="text-center align-middle px-2 font-medium">Roxas - Mansalay</td>
+                                    <td id="dispPurpose" class="text-center align-middle px-2 leading-snug">Inspection of various Projects with COA</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <!-- Authorized Mode of Transportation Section -->
+                        <div class="mt-4 mb-6">
+                            <div class="text-[10pt] font-bold uppercase tracking-wide mb-2">AUTHORIZED MODE OF TRANSPORTATION</div>
+                            
+                            <div class="ml-6 space-y-2 text-[10pt]">
+                                <div class="flex items-center gap-3">
+                                    <div class="checkbox-box">✓</div>
+                                    <span>Official vehicle</span>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <div class="checkbox-box"></div>
+                                    <span>Customary vehicle <span class="inline-block border-b border-black min-w-[120px] text-center px-1"></span></span>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <div class="checkbox-box"></div>
+                                    <span>Hire Motorcycle</span>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <div class="checkbox-box"></div>
+                                    <span>Authorized to claim lodging allowance for <span class="font-bold underline px-1">&nbsp;&nbsp;&nbsp;&nbsp;</span> days</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Dynamic Signatures Area -->
+                        <div class="mt-auto pb-2">
+                            
+                            <!-- DRIVER & PERMANENT LAYOUT (3 Tiers Staggered) -->
+                            <div id="sigLayoutDriver" class="space-y-6">
+                                <!-- Tier 1: Very truly yours (Top Right) -->
+                                <div class="flex justify-end">
+                                    <div class="text-center min-w-[260px]">
+                                        <div class="text-[10pt] mb-8 text-left">Very truly yours,</div>
+                                        <div id="drvRequestorName" class="font-bold text-[10pt] uppercase tracking-wide">EMILIO O. DELIN</div>
+                                        <div id="drvRequestorTitle" class="text-[10pt]">Administrative Aide I</div>
+                                    </div>
+                                </div>
+
+                                <!-- Tier 2: RECOMMENDED BY (Middle Left) -->
+                                <div class="flex justify-start">
+                                    <div class="text-left min-w-[260px]">
+                                        <div class="text-[10pt] font-bold mb-8 tracking-wide">RECOMMENDED BY:</div>
+                                        <div id="drvRecommenderName" class="font-bold text-[10pt] uppercase tracking-wide text-center">ALMER C. FORTU</div>
+                                        <div id="drvRecommenderTitle" class="text-[10pt] text-center">Timekeeper</div>
+                                    </div>
+                                </div>
+
+                                <!-- Tier 3: APPROVED BY (Bottom Right - Aligned with Requestor Block) -->
+                                <div class="flex justify-end">
+                                    <div class="text-left min-w-[260px]">
+                                        <div class="text-[10pt] font-bold mb-8 tracking-wide">APPROVED BY:</div>
+                                        <div id="drvApproverName" class="font-bold text-[10pt] uppercase tracking-wide text-center">ALFREDO J. ENRIQUEZ, JR.</div>
+                                        <div id="drvApproverTitle" class="text-[10pt] text-center">Chief, Construction Section</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- STANDARD STAFF LAYOUT (2 Tiers) -->
+                            <div id="sigLayoutStaff" class="space-y-10 hidden">
+                                <!-- Requestor Signature Block (Top Right) -->
+                                <div class="flex justify-end">
+                                    <div class="text-center min-w-[260px]">
+                                        <div class="text-[10pt] mb-12 text-left">Very truly yours,</div>
+                                        <div id="stfRequestorName" class="font-bold text-[10pt] uppercase tracking-wide">JHOANNA CARLA P. RITO</div>
+                                        <div id="stfRequestorTitle" class="text-[10pt]">Project Development Officer II</div>
+                                    </div>
+                                </div>
+
+                                <!-- Approver Signature Block (Bottom Left) -->
+                                <div class="flex justify-start pt-2">
+                                    <div class="text-left min-w-[260px]">
+                                        <div class="text-[10pt] font-bold mb-10 tracking-wide">APPROVED BY:</div>
+                                        <div id="stfApproverName" class="font-bold text-[10pt] uppercase tracking-wide text-center">ALFREDO J. ENRIQUEZ, JR.</div>
+                                        <div id="stfApproverTitle" class="text-[10pt] text-center">Chief, Construction Section</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </section>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Modular Scripts -->
+    <script src="js/data.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
