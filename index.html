@@ -14,390 +14,525 @@
 </head>
 <body class="bg-slate-100 min-h-screen">
 
-    <!-- Top Navigation Controls Bar (No Print) -->
-    <header class="no-print bg-slate-900 text-white sticky top-0 z-50 border-b border-slate-800 shadow-md">
-        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-                <div class="bg-amber-500 text-slate-950 p-2 rounded-lg font-black text-lg flex items-center justify-center">
-                    <i class="ph-bold ph-files"></i>
+    <!-- ====================================================================
+         LOGIN PAGE (Shown when not logged in)
+         ==================================================================== -->
+    <div id="loginPage" class="no-print min-h-screen flex items-center justify-center p-4 bg-slate-900">
+        <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+            <div class="bg-slate-950 text-white p-6 text-center space-y-2 border-b border-slate-800">
+                <img src="DP_2.png" alt="DPWH Logo" class="w-16 h-16 mx-auto object-contain" onerror="this.onerror=null; this.src='https://placehold.co/64x64/020b66/ffffff?text=DPWH';">
+                <h1 class="text-lg font-bold tracking-wide">DPWH Southern Mindoro DEO</h1>
+                <p class="text-xs text-slate-400">Itinerary of Travel Generator</p>
+                <div class="pt-1">
+                    <span id="loginNetStatus" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-sky-300 border border-slate-700">
+                        <span class="w-2 h-2 rounded-full bg-sky-400"></span> Online (Local Mode)
+                    </span>
                 </div>
+            </div>
+
+            <form onsubmit="handleLogin(event)" class="p-6 space-y-4">
                 <div>
-                    <div class="flex items-center gap-2">
-                        <h1 class="text-base font-bold leading-tight">Itinerary of Travel Generator</h1>
-                        <span id="netStatus" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-sky-300 border border-slate-700">
-                            <span class="w-2 h-2 rounded-full bg-sky-400"></span> Online (Local Mode)
-                        </span>
-                        <span id="outboxBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950">0 queued offline</span>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Username</label>
+                    <div class="relative">
+                        <i class="ph-bold ph-user text-slate-400 absolute left-3 top-2.5"></i>
+                        <input type="text" id="loginUsername" autocomplete="username" placeholder="Enter username" class="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
                     </div>
-                    <p class="text-xs text-slate-400">DPWH Southern Mindoro DEO</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Password</label>
+                    <div class="relative">
+                        <i class="ph-bold ph-lock text-slate-400 absolute left-3 top-2.5"></i>
+                        <input type="password" id="loginPassword" autocomplete="current-password" placeholder="Enter password" class="w-full pl-9 pr-9 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        <button type="button" onclick="togglePasswordVisibility()" class="absolute right-3 top-2.5">
+                            <i id="eyeIcon" class="ph-bold ph-eye text-slate-500"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="loginError" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 px-3 py-2 rounded-lg"></div>
+
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-2.5 rounded-lg text-sm font-bold shadow transition active:scale-95 flex items-center justify-center gap-2">
+                    <i class="ph-bold ph-sign-in"></i> Sign In
+                </button>
+
+                <div class="flex items-center justify-between pt-2 border-t text-[11px] text-slate-500">
+                    <span>Default Admin: <b>admin</b> / <b>admin123</b></span>
+                    <button type="button" onclick="openSupabaseModal()" class="text-emerald-700 font-bold hover:underline flex items-center gap-1">
+                        <i class="ph-bold ph-database"></i> DB Settings
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ====================================================================
+         AUTHENTICATED APP SHELL
+         ==================================================================== -->
+    <div id="appShell" class="hidden">
+
+        <!-- Top Navigation Controls Bar (No Print) -->
+        <header class="no-print bg-slate-900 text-white sticky top-0 z-50 border-b border-slate-800 shadow-md">
+            <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="bg-amber-500 text-slate-950 p-2 rounded-lg font-black text-lg flex items-center justify-center">
+                        <i class="ph-bold ph-files"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-base font-bold leading-tight">Itinerary of Travel</h1>
+                            <span id="netStatus" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-sky-300 border border-slate-700">
+                                <span class="w-2 h-2 rounded-full bg-sky-400"></span> Online (Local Mode)
+                            </span>
+                            <span id="outboxBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950">0 queued offline</span>
+                        </div>
+                        <p class="text-xs text-slate-400">
+                            <span id="headerUserName" class="text-slate-200 font-semibold">User</span> • <span id="headerUserRole">Role</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Mode Switcher Tabs (Visible for User Role Only) -->
+                <div id="modeTabsBar" class="hidden flex bg-slate-800 p-1 rounded-lg border border-slate-700">
+                    <button id="btnModePermanent" onclick="switchMode('permanent')" class="px-3.5 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 bg-emerald-500 text-slate-950 shadow">
+                        <i class="ph-bold ph-calendar-check text-sm"></i> Permanent
+                    </button>
+                    <button id="btnModeJobOrder" onclick="switchMode('job_order')" class="px-3.5 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 text-slate-300 hover:text-white">
+                        <i class="ph-bold ph-user-gear text-sm"></i> Job Order
+                    </button>
+                    <button id="btnModeDriver" onclick="switchMode('driver')" class="px-3.5 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 text-slate-300 hover:text-white">
+                        <i class="ph-bold ph-steering-wheel text-sm"></i> Driver
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button onclick="openSupabaseModal()" title="Supabase Realtime Settings" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5">
+                        <i class="ph-bold ph-database text-sm text-emerald-400"></i> DB
+                    </button>
+                    <button id="btnPrintHeader" onclick="window.print()" class="hidden bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow transition-all active:scale-95">
+                        <i class="ph-bold ph-printer text-sm"></i> Print / PDF
+                    </button>
+                    <button onclick="handleLogout()" class="bg-red-600/90 hover:bg-red-500 text-white px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5">
+                        <i class="ph-bold ph-sign-out text-sm"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- ================================================================
+             ADMIN PAGE (Account Creation & Management)
+             ================================================================ -->
+        <div id="adminPage" class="no-print hidden max-w-6xl mx-auto p-4 md:p-6 space-y-6">
+            <!-- Quick Stats -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-3">
+                    <div class="p-2.5 rounded-lg bg-purple-100 text-purple-700"><i class="ph-bold ph-users text-xl"></i></div>
+                    <div>
+                        <div class="text-xs text-slate-500 font-semibold">Total Accounts</div>
+                        <div id="statTotalUsers" class="text-xl font-extrabold text-slate-800">1</div>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-3">
+                    <div class="p-2.5 rounded-lg bg-amber-100 text-amber-700"><i class="ph-bold ph-hourglass text-xl"></i></div>
+                    <div>
+                        <div class="text-xs text-slate-500 font-semibold">Pending Print</div>
+                        <div id="statPendingPrint" class="text-xl font-extrabold text-slate-800">0</div>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-3">
+                    <div class="p-2.5 rounded-lg bg-emerald-100 text-emerald-700"><i class="ph-bold ph-check-circle text-xl"></i></div>
+                    <div>
+                        <div class="text-xs text-slate-500 font-semibold">Printed Itineraries</div>
+                        <div id="statPrinted" class="text-xl font-extrabold text-slate-800">0</div>
+                    </div>
                 </div>
             </div>
 
-            <!-- Role Switcher: User (Generator) vs Co-Admin (Printer) -->
-            <div class="flex bg-slate-800 p-1 rounded-lg border border-slate-700">
-                <button id="btnRoleUser" onclick="switchRole('user')" class="px-3 py-1.5 text-xs font-bold rounded-md bg-blue-600 text-white shadow flex items-center gap-1.5">
-                    <i class="ph-bold ph-note-pencil text-sm"></i> User (Generate)
-                </button>
-                <button id="btnRoleCoAdmin" onclick="switchRole('coadmin')" class="px-3 py-1.5 text-xs font-bold rounded-md text-slate-300 hover:text-white flex items-center gap-1.5">
-                    <i class="ph-bold ph-printer text-sm"></i> Co-Admin (Print)
-                    <span id="pendingBadge" class="hidden ml-1 px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-amber-500 text-slate-950">0</span>
-                </button>
-            </div>
-
-            <!-- Mode Switcher Tabs: Permanent, Job Order, Driver -->
-            <div id="modeTabsBar" class="flex bg-slate-800 p-1 rounded-lg border border-slate-700">
-                <button id="btnModePermanent" onclick="switchMode('permanent')" class="px-3.5 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 bg-emerald-500 text-slate-950 shadow">
-                    <i class="ph-bold ph-calendar-check text-sm"></i> Permanent
-                </button>
-                <button id="btnModeJobOrder" onclick="switchMode('job_order')" class="px-3.5 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 text-slate-300 hover:text-white">
-                    <i class="ph-bold ph-user-gear text-sm"></i> Job Order
-                </button>
-                <button id="btnModeDriver" onclick="switchMode('driver')" class="px-3.5 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 text-slate-300 hover:text-white">
-                    <i class="ph-bold ph-steering-wheel text-sm"></i> Driver
-                </button>
-            </div>
-
-            <div class="flex items-center gap-2">
-                <button onclick="openSupabaseModal()" title="Supabase Realtime Settings" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5">
-                    <i class="ph-bold ph-database text-sm text-emerald-400"></i> DB
-                </button>
-                <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 shadow transition-all active:scale-95">
-                    <i class="ph-bold ph-printer text-base"></i> Print / Save as PDF
-                </button>
-            </div>
-        </div>
-    </header>
-
-    <!-- Main Container -->
-    <div class="main-layout max-w-7xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        <!-- Left Pane: User Generator Controls (No Print) -->
-        <div id="userControlPane" class="no-print lg:col-span-4 space-y-5">
-
-            <!-- Upload Picture Function (Top) -->
-            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
-                <div class="flex items-center justify-between border-b pb-2">
-                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-                        <i class="ph-bold ph-camera text-blue-600"></i> Upload Picture
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Create Account Form -->
+                <div class="lg:col-span-4 bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4 h-fit">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2 border-b pb-2">
+                        <i class="ph-bold ph-user-plus text-purple-600"></i> Create Account
                     </h2>
-                    <span class="text-[11px] text-slate-400">Optional Attachment</span>
-                </div>
-
-                <label class="flex items-center justify-center gap-2 w-full px-3 py-2.5 bg-slate-50 hover:bg-slate-100 border border-dashed border-slate-300 rounded-lg cursor-pointer text-xs font-semibold text-slate-700 transition">
-                    <i class="ph-bold ph-upload-simple text-base text-blue-600"></i>
-                    <span>Choose or Capture Photo</span>
-                    <input type="file" id="inputPhotoUpload" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
-                </label>
-
-                <div id="photoPreviewBox" class="hidden flex items-center justify-between gap-3 bg-slate-50 p-2 rounded-lg border border-slate-200">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <img id="photoPreviewImg" src="" alt="Uploaded Preview" class="w-12 h-12 object-cover rounded border border-slate-300 shrink-0">
-                        <span id="photoPreviewName" class="text-xs font-medium text-slate-700 truncate"></span>
-                    </div>
-                    <button onclick="clearUploadedPhoto()" class="text-xs text-red-600 hover:text-red-700 font-semibold px-2 py-1 shrink-0">
-                        Remove
-                    </button>
-                </div>
-            </div>
-
-            <!-- Active Dashboard Status Banner -->
-            <div id="modeBanner" class="bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-3 rounded-xl flex items-center justify-between shadow-sm">
-                <div class="flex items-center gap-2.5">
-                    <i id="modeIcon" class="ph-bold ph-calendar-check text-emerald-600 text-lg"></i>
-                    <div>
-                        <div id="modeTitle" class="text-xs font-extrabold uppercase tracking-wider">Permanent Mode</div>
-                        <div id="modeSub" class="text-[11px] text-emerald-700">3-Tier Signatory Layout (Requestor, Recommender, Approver)</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Travel Details Pane -->
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
-                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2 border-b pb-2">
-                    <i class="ph-bold ph-calendar-blank text-blue-600"></i> Travel Details
-                </h2>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Travel Date</label>
-                    <input type="date" id="inputDate" value="2026-09-30" class="w-full text-xs p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none" onchange="updateForm()">
-                </div>
-
-                <!-- Destination Pickers (From / To) -->
-                <div class="grid grid-cols-2 gap-2">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Destination (From)</label>
-                        <select id="pickerFrom" class="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer" onchange="updateForm()">
-                            <!-- Populated via data.js / app.js -->
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Destination (To)</label>
-                        <select id="pickerTo" class="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer" onchange="updateForm()">
-                            <!-- Populated via data.js / app.js -->
-                        </select>
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Purpose</label>
-                    <textarea id="inputPurpose" rows="3" class="w-full text-xs p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none" oninput="updateForm()">Inspection of various Projects with COA</textarea>
-                </div>
-            </div>
-
-            <!-- Signatories Pickers Pane -->
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
-                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2 border-b pb-2">
-                    <i class="ph-bold ph-pen-nib text-blue-600"></i> Signatories Picker
-                </h2>
-                
-                <!-- Requestor Dropdown -->
-                <div class="space-y-1.5">
-                    <label class="block text-xs font-bold text-slate-800" id="labelRequestor">1. Requestor / Traveler ("Very truly yours")</label>
-                    <select id="pickerRequestor" class="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded font-semibold text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer" onchange="handleSignatoryChange()">
-                        <!-- Populated via data.js / app.js -->
-                    </select>
-                </div>
-
-                <!-- Recommending Officer Dropdown -->
-                <div id="recommenderContainer" class="space-y-1.5 pt-2 border-t">
-                    <label class="block text-xs font-bold text-slate-800">2. Recommending Officer ("RECOMMENDED BY:")</label>
-                    <select id="pickerRecommender" class="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded font-semibold text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer" onchange="handleSignatoryChange()">
-                        <!-- Populated via data.js / app.js -->
-                    </select>
-                </div>
-
-                <!-- Approving Officer Dropdown -->
-                <div class="space-y-1.5 pt-2 border-t">
-                    <label class="block text-xs font-bold text-slate-800" id="labelApprover">3. Approving Officer ("APPROVED BY:")</label>
-                    <select id="pickerApprover" class="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded font-semibold text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer" onchange="handleSignatoryChange()">
-                        <!-- Populated via data.js / app.js -->
-                    </select>
-                </div>
-            </div>
-
-            <!-- Generate & Send to Co-Admin Pane -->
-            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
-                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2 border-b pb-2">
-                    <i class="ph-bold ph-paper-plane-tilt text-emerald-600"></i> Send to Co-Admin
-                </h2>
-                <button onclick="sendToCoAdminQueue()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-2 shadow transition active:scale-95">
-                    <i class="ph-bold ph-paper-plane-right text-sm"></i> Generate & Send to Co-Admin
-                </button>
-                <div class="grid grid-cols-2 gap-2">
-                    <button onclick="exportItineraryFile()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 px-3 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 border border-slate-300">
-                        <i class="ph-bold ph-download-simple"></i> Export .json File
-                    </button>
-                    <button onclick="copyTransferCode()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 px-3 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 border border-slate-300">
-                        <i class="ph-bold ph-copy"></i> Copy Transfer Code
-                    </button>
-                </div>
-                <p class="text-[11px] text-slate-500 leading-snug">
-                    Sends in real time via <b>Supabase</b> when online. If offline, saves locally and auto-syncs when reconnected.
-                </p>
-            </div>
-
-        </div>
-
-        <!-- Left Pane: Co-Admin Print Queue (No Print) -->
-        <div id="coAdminPane" class="no-print lg:col-span-4 space-y-5 hidden">
-            <div class="bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-3 rounded-xl flex items-center justify-between gap-2.5 shadow-sm">
-                <div class="flex items-center gap-2.5">
-                    <i class="ph-bold ph-printer text-emerald-600 text-lg"></i>
-                    <div>
-                        <div class="text-xs font-extrabold uppercase tracking-wider">Co-Admin Print Station</div>
-                        <div class="text-[11px] text-emerald-700">Realtime print queue from Supabase</div>
-                    </div>
-                </div>
-                <button onclick="fetchSupabaseQueue()" title="Refresh" class="p-1.5 rounded bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-100">
-                    <i class="ph-bold ph-arrows-clockwise text-sm"></i>
-                </button>
-            </div>
-
-            <!-- Import from User (Offline Fallback) -->
-            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
-                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2 border-b pb-2">
-                    <i class="ph-bold ph-tray-arrow-down text-blue-600"></i> Manual Import (Offline Backup)
-                </h2>
-                <label class="flex items-center justify-center gap-2 w-full px-3 py-2 bg-slate-50 hover:bg-slate-100 border border-dashed border-slate-300 rounded-lg cursor-pointer text-xs font-semibold text-slate-700">
-                    <i class="ph-bold ph-file-arrow-up text-blue-600"></i>
-                    <span>Import .json File</span>
-                    <input type="file" accept=".json,application/json" class="hidden" onchange="importFromFile(event)">
-                </label>
-                <div class="flex gap-2">
-                    <input type="text" id="inputImportCode" placeholder="Or paste Transfer Code..." class="flex-1 text-xs p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                    <button onclick="importFromCode()" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-2 rounded text-xs font-bold">
-                        Import
-                    </button>
-                </div>
-            </div>
-
-            <!-- Queue List -->
-            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
-                <div class="flex items-center justify-between border-b pb-2">
-                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Print Queue</h2>
-                    <div class="flex gap-1">
-                        <button id="filterBtn_pending" onclick="setQueueFilter('pending')" class="px-2.5 py-1 text-[11px] font-bold rounded bg-slate-900 text-white">Pending</button>
-                        <button id="filterBtn_printed" onclick="setQueueFilter('printed')" class="px-2.5 py-1 text-[11px] font-semibold rounded bg-slate-100 text-slate-600 hover:bg-slate-200">Printed</button>
-                        <button id="filterBtn_all" onclick="setQueueFilter('all')" class="px-2.5 py-1 text-[11px] font-semibold rounded bg-slate-100 text-slate-600 hover:bg-slate-200">All</button>
-                    </div>
-                </div>
-                <div id="coAdminQueueList" class="space-y-3 max-h-[540px] overflow-y-auto pr-1">
-                    <!-- Rendered via app.js -->
-                </div>
-            </div>
-        </div>
-
-        <!-- Right Pane: Live Printable Document Preview (Exact Original Format) -->
-        <div class="preview-container lg:col-span-8 flex justify-center overflow-x-auto">
-            <div>
-                <section class="page">
-
-                    <div class="page-content">
-                        
-                        <!-- Header Block: DP_2.png Logo + Centered DPWH Header Text -->
-                        <div class="flex items-center justify-between pb-2 mb-2">
-                            <div class="w-20 h-20 flex items-center justify-center shrink-0">
-                                <img src="DP_2.png" alt="DPWH Logo" class="w-20 h-20 object-contain" onerror="this.onerror=null; this.src='https://placehold.co/80x80/020b66/ffffff?text=DPWH';">
-                            </div>
-                            <div class="text-center flex-1 px-2">
-                                <div class="text-[10pt] leading-tight font-normal">Republic of the Philippines</div>
-                                <div class="text-[10pt] leading-tight font-normal uppercase mt-0.5">DEPARTMENT OF PUBLIC WORKS AND HIGHWAYS</div>
-                                <div class="text-[10pt] font-bold tracking-wider uppercase mt-0.5">SOUTHERN MINDORO DISTRICT ENGINEERING OFFICE</div>
-                                <div class="text-[10pt] font-normal mt-0.5">Dangay, Roxas, Oriental Mindoro</div>
-                            </div>
-                            <div class="w-20 h-20 shrink-0"></div>
+                    <form onsubmit="createUserAccount(event)" class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+                            <input type="text" id="newAccName" placeholder="e.g. Juan Dela Cruz" class="w-full text-xs p-2 border border-slate-300 rounded focus:ring-2 focus:ring-purple-500 focus:outline-none">
                         </div>
-
-                        <!-- Document Title -->
-                        <div class="text-center my-3">
-                            <h1 id="docTitle" class="text-[12pt] font-bold tracking-wider uppercase inline-block">ITINERARY OF TRAVEL</h1>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Username</label>
+                            <input type="text" id="newAccUsername" placeholder="e.g. juan.user" class="w-full text-xs p-2 border border-slate-300 rounded focus:ring-2 focus:ring-purple-500 focus:outline-none">
                         </div>
-
-                        <!-- Recipient & Document Date Section -->
-                        <div class="flex justify-between items-start my-3 text-[10pt]">
-                            <div class="space-y-0.5">
-                                <div class="font-normal">The District Engineer</div>
-                                <div class="font-normal">DPWH, Roxas, Oriental Mindoro</div>
-                            </div>
-                            <div class="text-right space-y-0.5 min-w-[150px]">
-                                <div id="dispDocDate" class="font-normal underline text-center">September 30, 2026</div>
-                                <div class="text-[9pt] font-bold text-center tracking-widest mt-0.5">DATE</div>
-                            </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+                            <input type="text" id="newAccPassword" placeholder="Enter password" class="w-full text-xs p-2 border border-slate-300 rounded focus:ring-2 focus:ring-purple-500 focus:outline-none">
                         </div>
-
-                        <div class="text-[10pt] my-2">Ma'am,</div>
-
-                        <div class="text-[10pt] text-center my-3 leading-relaxed">
-                            I have the honor to request authority to travel for the period stated below:
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Account Role</label>
+                            <select id="newAccRole" class="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded font-semibold text-slate-700 focus:ring-2 focus:ring-purple-500">
+                                <option value="user">User (Taga-Generate)</option>
+                                <option value="coadmin">Co-Admin (Taga-Print)</option>
+                                <option value="admin">Admin (Account Manager)</option>
+                            </select>
                         </div>
+                        <button type="submit" class="w-full bg-purple-600 hover:bg-purple-500 text-white py-2.5 rounded-lg text-xs font-bold shadow flex items-center justify-center gap-2">
+                            <i class="ph-bold ph-plus-circle"></i> Create Account
+                        </button>
+                    </form>
+                </div>
 
-                        <!-- Main Itinerary Table -->
-                        <table class="grid-table my-2 w-full border-2 border-black border-collapse">
+                <!-- Accounts Table -->
+                <div class="lg:col-span-8 bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between border-b pb-2">
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                            <i class="ph-bold ph-address-book text-purple-600"></i> Registered Accounts
+                        </h2>
+                        <button onclick="fetchSupabaseUsers()" class="text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1">
+                            <i class="ph-bold ph-arrows-clockwise"></i> Refresh
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
                             <thead>
-                                <tr class="text-center font-bold text-[10pt] bg-slate-50">
-                                    <th class="border border-black" style="width: 22%;">DATE</th>
-                                    <th class="border border-black" style="width: 14%;">TIME (Expected)<br>DEPARTURE<br><span class="font-normal text-[9pt]">AM</span></th>
-                                    <th class="border border-black" style="width: 14%;">TIME (Expected)<br>ARRIVAL<br><span class="font-normal text-[9pt]">PM</span></th>
-                                    <th class="border border-black" style="width: 25%;">DESTINATION</th>
-                                    <th class="border border-black" style="width: 25%;">PURPOSE</th>
+                                <tr class="border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                                    <th class="py-2 px-3">Full Name</th>
+                                    <th class="py-2 px-3">Username</th>
+                                    <th class="py-2 px-3">Role</th>
+                                    <th class="py-2 px-3">Status</th>
+                                    <th class="py-2 px-3 text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                <tr class="text-[10pt]" style="height: 140px;">
-                                    <td id="dispTravelDate" class="border border-black text-center align-middle px-2">September 30, 2026</td>
-                                    <td id="dispDeparture" class="border border-black text-center align-middle px-1"></td>
-                                    <td id="dispArrival" class="border border-black text-center align-middle px-1"></td>
-                                    <td id="dispDestination" class="border border-black text-center align-middle px-2 font-medium">Roxas - Mansalay</td>
-                                    <td id="dispPurpose" class="border border-black text-center align-middle px-2 leading-snug">Inspection of various Projects with COA</td>
-                                </tr>
+                            <tbody id="adminUsersTableBody">
+                                <!-- Populated via app.js -->
                             </tbody>
                         </table>
-
-                        <!-- Authorized Mode of Transportation Section -->
-                        <div class="mt-4 mb-6">
-                            <div class="text-[10pt] font-bold uppercase tracking-wide mb-2">AUTHORIZED MODE OF TRANSPORTATION</div>
-                            
-                            <div class="ml-6 space-y-2 text-[10pt]">
-                                <div class="flex items-center gap-3">
-                                    <div class="checkbox-box border border-black w-[18px] h-[18px] inline-flex items-center justify-center font-bold">✓</div>
-                                    <span>Official vehicle</span>
-                                </div>
-                                <div class="flex items-center gap-3">
-                                    <div class="checkbox-box border border-black w-[18px] h-[18px] inline-flex items-center justify-center font-bold"></div>
-                                    <span>Customary vehicle <span class="inline-block border-b border-black min-w-[120px] text-center px-1"></span></span>
-                                </div>
-                                <div class="flex items-center gap-3">
-                                    <div class="checkbox-box border border-black w-[18px] h-[18px] inline-flex items-center justify-center font-bold"></div>
-                                    <span>Hire Motorcycle</span>
-                                </div>
-                                <div class="flex items-center gap-3">
-                                    <div class="checkbox-box border border-black w-[18px] h-[18px] inline-flex items-center justify-center font-bold"></div>
-                                    <span>Authorized to claim lodging allowance for <span class="font-bold underline px-1">&nbsp;&nbsp;&nbsp;&nbsp;</span> days</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Dynamic Signatures Area -->
-                        <div class="mt-auto pb-2">
-                            
-                            <!-- PERMANENT & DRIVER LAYOUT (3 Tiers Staggered) -->
-                            <div id="sigLayoutDriver" class="space-y-6">
-                                <!-- Tier 1: Very truly yours (Top Right) -->
-                                <div class="flex justify-end">
-                                    <div class="text-center min-w-[260px]">
-                                        <div class="text-[10pt] mb-8 text-left">Very truly yours,</div>
-                                        <div id="drvRequestorName" class="font-bold text-[10pt] uppercase tracking-wide">ALFREDO J. ENRIQUEZ, JR.</div>
-                                        <div id="drvRequestorTitle" class="text-[10pt]">Chief, Construction Section</div>
-                                    </div>
-                                </div>
-
-                                <!-- Tier 2: RECOMMENDED BY (Middle Left) -->
-                                <div class="flex justify-start">
-                                    <div class="text-left min-w-[260px]">
-                                        <div class="text-[10pt] font-bold mb-8 tracking-wide">RECOMMENDED BY:</div>
-                                        <div id="drvRecommenderName" class="font-bold text-[10pt] uppercase tracking-wide text-center">ALMER C. FORTU</div>
-                                        <div id="drvRecommenderTitle" class="text-[10pt] text-center">Timekeeper</div>
-                                    </div>
-                                </div>
-
-                                <!-- Tier 3: APPROVED BY (Bottom Right - Aligned with Requestor Block) -->
-                                <div class="flex justify-end">
-                                    <div class="text-left min-w-[260px]">
-                                        <div class="text-[10pt] font-bold mb-8 tracking-wide">APPROVED BY:</div>
-                                        <div id="drvApproverName" class="font-bold text-[10pt] uppercase tracking-wide text-center">ALFREDO J. ENRIQUEZ, JR.</div>
-                                        <div id="drvApproverTitle" class="text-[10pt] text-center">Chief, Construction Section</div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- JOB ORDER LAYOUT (2 Tiers) -->
-                            <div id="sigLayoutStaff" class="space-y-10 hidden">
-                                <!-- Requestor Signature Block (Top Right) -->
-                                <div class="flex justify-end">
-                                    <div class="text-center min-w-[260px]">
-                                        <div class="text-[10pt] mb-12 text-left">Very truly yours,</div>
-                                        <div id="stfRequestorName" class="font-bold text-[10pt] uppercase tracking-wide">JHOANNA CARLA P. RITO</div>
-                                        <div id="stfRequestorTitle" class="text-[10pt]">Project Development Officer II</div>
-                                    </div>
-                                </div>
-
-                                <!-- Approver Signature Block (Bottom Left) -->
-                                <div class="flex justify-start pt-2">
-                                    <div class="text-left min-w-[260px]">
-                                        <div class="text-[10pt] font-bold mb-10 tracking-wide">APPROVED BY:</div>
-                                        <div id="stfApproverName" class="font-bold text-[10pt] uppercase tracking-wide text-center">ALFREDO J. ENRIQUEZ, JR.</div>
-                                        <div id="stfApproverTitle" class="text-[10pt] text-center">Chief, Construction Section</div>
-                                    </div>
-                                </div>
-                            </div>
-
-                        </div>
-
                     </div>
-
-                </section>
+                </div>
             </div>
         </div>
 
+        <!-- ================================================================
+             WORKSPACE PAGE (User Generator & Co-Admin Print Station)
+             ================================================================ -->
+        <div id="workspacePage" class="main-layout max-w-7xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left Pane: User Generator Controls (No Print) -->
+            <div id="userControlPane" class="no-print lg:col-span-4 space-y-5">
+
+                <!-- Upload Picture Function (Top) -->
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+                    <div class="flex items-center justify-between border-b pb-2">
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                            <i class="ph-bold ph-camera text-blue-600"></i> Upload Picture
+                        </h2>
+                        <span class="text-[11px] text-slate-400">Optional Attachment</span>
+                    </div>
+
+                    <label class="flex items-center justify-center gap-2 w-full px-3 py-2.5 bg-slate-50 hover:bg-slate-100 border border-dashed border-slate-300 rounded-lg cursor-pointer text-xs font-semibold text-slate-700 transition">
+                        <i class="ph-bold ph-upload-simple text-base text-blue-600"></i>
+                        <span>Choose or Capture Photo</span>
+                        <input type="file" id="inputPhotoUpload" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
+                    </label>
+
+                    <div id="photoPreviewBox" class="hidden flex items-center justify-between gap-3 bg-slate-50 p-2 rounded-lg border border-slate-200">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <img id="photoPreviewImg" src="" alt="Uploaded Preview" class="w-12 h-12 object-cover rounded border border-slate-300 shrink-0">
+                            <span id="photoPreviewName" class="text-xs font-medium text-slate-700 truncate"></span>
+                        </div>
+                        <button onclick="clearUploadedPhoto()" class="text-xs text-red-600 hover:text-red-700 font-semibold px-2 py-1 shrink-0">
+                            Remove
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Active Dashboard Status Banner -->
+                <div id="modeBanner" class="bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-3 rounded-xl flex items-center justify-between shadow-sm">
+                    <div class="flex items-center gap-2.5">
+                        <i id="modeIcon" class="ph-bold ph-calendar-check text-emerald-600 text-lg"></i>
+                        <div>
+                            <div id="modeTitle" class="text-xs font-extrabold uppercase tracking-wider">Permanent Mode</div>
+                            <div id="modeSub" class="text-[11px] text-emerald-700">3-Tier Signatory Layout (Requestor, Recommender, Approver)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Travel Details Pane -->
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2 border-b pb-2">
+                        <i class="ph-bold ph-calendar-blank text-blue-600"></i> Travel Details
+                    </h2>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Travel Date</label>
+                        <input type="date" id="inputDate" value="2026-09-30" class="w-full text-xs p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none" onchange="updateForm()">
+                    </div>
+
+                    <!-- Destination Pickers (From / To) -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Destination (From)</label>
+                            <select id="pickerFrom" class="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer" onchange="updateForm()">
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Destination (To)</label>
+                            <select id="pickerTo" class="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer" onchange="updateForm()">
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Purpose</label>
+                        <textarea id="inputPurpose" rows="3" class="w-full text-xs p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none" oninput="updateForm()">Inspection of various Projects with COA</textarea>
+                    </div>
+                </div>
+
+                <!-- Signatories Pickers Pane -->
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2 border-b pb-2">
+                        <i class="ph-bold ph-pen-nib text-blue-600"></i> Signatories Picker
+                    </h2>
+                    
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-bold text-slate-800" id="labelRequestor">1. Requestor / Traveler ("Very truly yours")</label>
+                        <select id="pickerRequestor" class="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded font-semibold text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer" onchange="handleSignatoryChange()">
+                        </select>
+                    </div>
+
+                    <div id="recommenderContainer" class="space-y-1.5 pt-2 border-t">
+                        <label class="block text-xs font-bold text-slate-800">2. Recommending Officer ("RECOMMENDED BY:")</label>
+                        <select id="pickerRecommender" class="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded font-semibold text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer" onchange="handleSignatoryChange()">
+                        </select>
+                    </div>
+
+                    <div class="space-y-1.5 pt-2 border-t">
+                        <label class="block text-xs font-bold text-slate-800" id="labelApprover">3. Approving Officer ("APPROVED BY:")</label>
+                        <select id="pickerApprover" class="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded font-semibold text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer" onchange="handleSignatoryChange()">
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Generate & Send to Co-Admin Pane -->
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2 border-b pb-2">
+                        <i class="ph-bold ph-paper-plane-tilt text-emerald-600"></i> Send to Co-Admin
+                    </h2>
+                    <button onclick="sendToCoAdminQueue()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-2 shadow transition active:scale-95">
+                        <i class="ph-bold ph-paper-plane-right text-sm"></i> Generate & Send to Co-Admin
+                    </button>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="exportItineraryFile()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 px-3 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 border border-slate-300">
+                            <i class="ph-bold ph-download-simple"></i> Export .json File
+                        </button>
+                        <button onclick="copyTransferCode()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 px-3 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 border border-slate-300">
+                            <i class="ph-bold ph-copy"></i> Copy Transfer Code
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-500 leading-snug">
+                        Sends in real time via <b>Supabase</b> when online. If offline, saves locally and auto-syncs when reconnected.
+                    </p>
+                </div>
+
+            </div>
+
+            <!-- Left Pane: Co-Admin Print Queue (No Print) -->
+            <div id="coAdminPane" class="no-print lg:col-span-4 space-y-5 hidden">
+                <div class="bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-3 rounded-xl flex items-center justify-between gap-2.5 shadow-sm">
+                    <div class="flex items-center gap-2.5">
+                        <i class="ph-bold ph-printer text-emerald-600 text-lg"></i>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-extrabold uppercase tracking-wider">Co-Admin Print Station</span>
+                                <span id="pendingBadge" class="hidden px-2 py-0.5 text-[10px] font-extrabold rounded-full bg-amber-500 text-slate-950">0</span>
+                            </div>
+                            <div class="text-[11px] text-emerald-700">Realtime print queue from Supabase</div>
+                        </div>
+                    </div>
+                    <button onclick="fetchSupabaseQueue()" title="Refresh" class="p-1.5 rounded bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-100">
+                        <i class="ph-bold ph-arrows-clockwise text-sm"></i>
+                    </button>
+                </div>
+
+                <!-- Import from User (Offline Fallback) -->
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2 border-b pb-2">
+                        <i class="ph-bold ph-tray-arrow-down text-blue-600"></i> Manual Import (Offline Backup)
+                    </h2>
+                    <label class="flex items-center justify-center gap-2 w-full px-3 py-2 bg-slate-50 hover:bg-slate-100 border border-dashed border-slate-300 rounded-lg cursor-pointer text-xs font-semibold text-slate-700">
+                        <i class="ph-bold ph-file-arrow-up text-blue-600"></i>
+                        <span>Import .json File</span>
+                        <input type="file" accept=".json,application/json" class="hidden" onchange="importFromFile(event)">
+                    </label>
+                    <div class="flex gap-2">
+                        <input type="text" id="inputImportCode" placeholder="Or paste Transfer Code..." class="flex-1 text-xs p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        <button onclick="importFromCode()" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-2 rounded text-xs font-bold">
+                            Import
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Queue List -->
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+                    <div class="flex items-center justify-between border-b pb-2">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Print Queue</h2>
+                        <div class="flex gap-1">
+                            <button id="filterBtn_pending" onclick="setQueueFilter('pending')" class="px-2.5 py-1 text-[11px] font-bold rounded bg-slate-900 text-white">Pending</button>
+                            <button id="filterBtn_printed" onclick="setQueueFilter('printed')" class="px-2.5 py-1 text-[11px] font-semibold rounded bg-slate-100 text-slate-600 hover:bg-slate-200">Printed</button>
+                            <button id="filterBtn_all" onclick="setQueueFilter('all')" class="px-2.5 py-1 text-[11px] font-semibold rounded bg-slate-100 text-slate-600 hover:bg-slate-200">All</button>
+                        </div>
+                    </div>
+                    <div id="coAdminQueueList" class="space-y-3 max-h-[540px] overflow-y-auto pr-1">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Pane: Live Printable Document Preview (Exact Original Format) -->
+            <div class="preview-container lg:col-span-8 flex justify-center overflow-x-auto">
+                <div>
+                    <section class="page">
+
+                        <div class="page-content">
+                            
+                            <!-- Header Block: DP_2.png Logo + Centered DPWH Header Text -->
+                            <div class="flex items-center justify-between pb-2 mb-2">
+                                <div class="w-20 h-20 flex items-center justify-center shrink-0">
+                                    <img src="DP_2.png" alt="DPWH Logo" class="w-20 h-20 object-contain" onerror="this.onerror=null; this.src='https://placehold.co/80x80/020b66/ffffff?text=DPWH';">
+                                </div>
+                                <div class="text-center flex-1 px-2">
+                                    <div class="text-[10pt] leading-tight font-normal">Republic of the Philippines</div>
+                                    <div class="text-[10pt] leading-tight font-normal uppercase mt-0.5">DEPARTMENT OF PUBLIC WORKS AND HIGHWAYS</div>
+                                    <div class="text-[10pt] font-bold tracking-wider uppercase mt-0.5">SOUTHERN MINDORO DISTRICT ENGINEERING OFFICE</div>
+                                    <div class="text-[10pt] font-normal mt-0.5">Dangay, Roxas, Oriental Mindoro</div>
+                                </div>
+                                <div class="w-20 h-20 shrink-0"></div>
+                            </div>
+
+                            <!-- Document Title -->
+                            <div class="text-center my-3">
+                                <h1 id="docTitle" class="text-[12pt] font-bold tracking-wider uppercase inline-block">ITINERARY OF TRAVEL</h1>
+                            </div>
+
+                            <!-- Recipient & Document Date Section -->
+                            <div class="flex justify-between items-start my-3 text-[10pt]">
+                                <div class="space-y-0.5">
+                                    <div class="font-normal">The District Engineer</div>
+                                    <div class="font-normal">DPWH, Roxas, Oriental Mindoro</div>
+                                </div>
+                                <div class="text-right space-y-0.5 min-w-[150px]">
+                                    <div id="dispDocDate" class="font-normal underline text-center">September 30, 2026</div>
+                                    <div class="text-[9pt] font-bold text-center tracking-widest mt-0.5">DATE</div>
+                                </div>
+                            </div>
+
+                            <div class="text-[10pt] my-2">Ma'am,</div>
+
+                            <div class="text-[10pt] text-center my-3 leading-relaxed">
+                                I have the honor to request authority to travel for the period stated below:
+                            </div>
+
+                            <!-- Main Itinerary Table -->
+                            <table class="grid-table my-2 w-full border-2 border-black border-collapse">
+                                <thead>
+                                    <tr class="text-center font-bold text-[10pt] bg-slate-50">
+                                        <th class="border border-black" style="width: 22%;">DATE</th>
+                                        <th class="border border-black" style="width: 14%;">TIME (Expected)<br>DEPARTURE<br><span class="font-normal text-[9pt]">AM</span></th>
+                                        <th class="border border-black" style="width: 14%;">TIME (Expected)<br>ARRIVAL<br><span class="font-normal text-[9pt]">PM</span></th>
+                                        <th class="border border-black" style="width: 25%;">DESTINATION</th>
+                                        <th class="border border-black" style="width: 25%;">PURPOSE</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="text-[10pt]" style="height: 140px;">
+                                        <td id="dispTravelDate" class="border border-black text-center align-middle px-2">September 30, 2026</td>
+                                        <td id="dispDeparture" class="border border-black text-center align-middle px-1"></td>
+                                        <td id="dispArrival" class="border border-black text-center align-middle px-1"></td>
+                                        <td id="dispDestination" class="border border-black text-center align-middle px-2 font-medium">Roxas - Mansalay</td>
+                                        <td id="dispPurpose" class="border border-black text-center align-middle px-2 leading-snug">Inspection of various Projects with COA</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <!-- Authorized Mode of Transportation Section -->
+                            <div class="mt-4 mb-6">
+                                <div class="text-[10pt] font-bold uppercase tracking-wide mb-2">AUTHORIZED MODE OF TRANSPORTATION</div>
+                                
+                                <div class="ml-6 space-y-2 text-[10pt]">
+                                    <div class="flex items-center gap-3">
+                                        <div class="checkbox-box border border-black w-[18px] h-[18px] inline-flex items-center justify-center font-bold">✓</div>
+                                        <span>Official vehicle</span>
+                                    </div>
+                                    <div class="flex items-center gap-3">
+                                        <div class="checkbox-box border border-black w-[18px] h-[18px] inline-flex items-center justify-center font-bold"></div>
+                                        <span>Customary vehicle <span class="inline-block border-b border-black min-w-[120px] text-center px-1"></span></span>
+                                    </div>
+                                    <div class="flex items-center gap-3">
+                                        <div class="checkbox-box border border-black w-[18px] h-[18px] inline-flex items-center justify-center font-bold"></div>
+                                        <span>Hire Motorcycle</span>
+                                    </div>
+                                    <div class="flex items-center gap-3">
+                                        <div class="checkbox-box border border-black w-[18px] h-[18px] inline-flex items-center justify-center font-bold"></div>
+                                        <span>Authorized to claim lodging allowance for <span class="font-bold underline px-1">&nbsp;&nbsp;&nbsp;&nbsp;</span> days</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Dynamic Signatures Area -->
+                            <div class="mt-auto pb-2">
+                                
+                                <!-- PERMANENT & DRIVER LAYOUT (3 Tiers Staggered) -->
+                                <div id="sigLayoutDriver" class="space-y-6">
+                                    <div class="flex justify-end">
+                                        <div class="text-center min-w-[260px]">
+                                            <div class="text-[10pt] mb-8 text-left">Very truly yours,</div>
+                                            <div id="drvRequestorName" class="font-bold text-[10pt] uppercase tracking-wide">ALFREDO J. ENRIQUEZ, JR.</div>
+                                            <div id="drvRequestorTitle" class="text-[10pt]">Chief, Construction Section</div>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex justify-start">
+                                        <div class="text-left min-w-[260px]">
+                                            <div class="text-[10pt] font-bold mb-8 tracking-wide">RECOMMENDED BY:</div>
+                                            <div id="drvRecommenderName" class="font-bold text-[10pt] uppercase tracking-wide text-center">ALMER C. FORTU</div>
+                                            <div id="drvRecommenderTitle" class="text-[10pt] text-center">Timekeeper</div>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex justify-end">
+                                        <div class="text-left min-w-[260px]">
+                                            <div class="text-[10pt] font-bold mb-8 tracking-wide">APPROVED BY:</div>
+                                            <div id="drvApproverName" class="font-bold text-[10pt] uppercase tracking-wide text-center">ALFREDO J. ENRIQUEZ, JR.</div>
+                                            <div id="drvApproverTitle" class="text-[10pt] text-center">Chief, Construction Section</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- JOB ORDER LAYOUT (2 Tiers) -->
+                                <div id="sigLayoutStaff" class="space-y-10 hidden">
+                                    <div class="flex justify-end">
+                                        <div class="text-center min-w-[260px]">
+                                            <div class="text-[10pt] mb-12 text-left">Very truly yours,</div>
+                                            <div id="stfRequestorName" class="font-bold text-[10pt] uppercase tracking-wide">JHOANNA CARLA P. RITO</div>
+                                            <div id="stfRequestorTitle" class="text-[10pt]">Project Development Officer II</div>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex justify-start pt-2">
+                                        <div class="text-left min-w-[260px]">
+                                            <div class="text-[10pt] font-bold mb-10 tracking-wide">APPROVED BY:</div>
+                                            <div id="stfApproverName" class="font-bold text-[10pt] uppercase tracking-wide text-center">ALFREDO J. ENRIQUEZ, JR.</div>
+                                            <div id="stfApproverTitle" class="text-[10pt] text-center">Chief, Construction Section</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </section>
+                </div>
+            </div>
+
+        </div>
     </div>
 
     <!-- Photo Preview Modal (No Print) -->
