@@ -1,13 +1,24 @@
 /* ==========================================================================
-   DPWH Itinerary of Travel Generator - Offline-First PWA + Supabase Realtime
+   DPWH Itinerary of Travel Generator - Auth, Roles, Offline PWA + Supabase
    ========================================================================== */
 
 const STORAGE_KEY = 'dpwh_itinerary_queue_v1';
 const OUTBOX_KEY = 'dpwh_offline_outbox_v1';
 const SUPABASE_CFG_KEY = 'dpwh_supabase_cfg_v1';
+const USERS_KEY = 'dpwh_users_v1';
+const SESSION_KEY = 'dpwh_session_v1';
 
+const DEFAULT_ADMIN = {
+    id: 'USR-ADMIN-DEFAULT',
+    fullName: 'System Administrator',
+    username: 'admin',
+    password: 'admin123',
+    role: 'admin',
+    isActive: true
+};
+
+let currentUser = null;
 let currentMode = 'permanent';
-let currentRole = 'user'; // 'user' | 'coadmin'
 let queueFilter = 'pending'; // 'all' | 'pending' | 'printed'
 let uploadedPhotoDataUrl = null;
 let uploadedPhotoName = '';
@@ -56,7 +67,29 @@ function saveOutbox(outbox) {
         localStorage.setItem(OUTBOX_KEY, JSON.stringify(outbox));
         updateOutboxBadge();
     } catch {
-        // Ignore storage quota errors
+        // Ignore
+    }
+}
+
+function getLocalUsers() {
+    try {
+        const raw = localStorage.getItem(USERS_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        if (list.length === 0) {
+            localStorage.setItem(USERS_KEY, JSON.stringify([DEFAULT_ADMIN]));
+            return [DEFAULT_ADMIN];
+        }
+        return list;
+    } catch {
+        return [DEFAULT_ADMIN];
+    }
+}
+
+function saveLocalUsers(users) {
+    try {
+        localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    } catch {
+        // Ignore
     }
 }
 
@@ -66,7 +99,7 @@ function updatePendingBadge() {
     const badge = document.getElementById('pendingBadge');
     if (!badge) return;
     if (pendingCount > 0) {
-        badge.innerText = pendingCount;
+        badge.innerText = `${pendingCount} pending`;
         badge.classList.remove('hidden');
     } else {
         badge.classList.add('hidden');
@@ -119,6 +152,30 @@ function getActiveSupabaseConfig() {
     return { url: '', anonKey: '' };
 }
 
+function dbRowToUser(row) {
+    return {
+        id: row.id,
+        createdAt: row.created_at,
+        fullName: row.full_name,
+        username: row.username,
+        password: row.password,
+        role: row.role,
+        isActive: row.is_active !== false
+    };
+}
+
+function userToDbRow(u) {
+    return {
+        id: u.id,
+        created_at: u.createdAt || new Date().toISOString(),
+        full_name: u.fullName,
+        username: u.username,
+        password: u.password,
+        role: u.role,
+        is_active: u.isActive !== false
+    };
+}
+
 function dbRowToItem(row) {
     return {
         id: row.id,
@@ -129,6 +186,7 @@ function dbRowToItem(row) {
         from: row.origin,
         to: row.destination,
         purpose: row.purpose || '',
+        createdBy: row.created_by || '',
         requestor: {
             name: row.requestor_name,
             title: row.requestor_title || '',
@@ -157,7 +215,8 @@ function itemToDbRow(item) {
         recommender_raw: item.recommender ? item.recommender.raw : '',
         approver_raw: item.approver ? item.approver.raw : '',
         photo_data_url: item.photoDataUrl || null,
-        photo_name: item.photoName || ''
+        photo_name: item.photoName || '',
+        created_by: item.createdBy || ''
     };
 }
 
@@ -170,6 +229,7 @@ async function initSupabase() {
 
     try {
         supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey);
+        await fetchSupabaseUsers();
         await syncOfflineOutbox();
         await fetchSupabaseQueue();
         subscribeRealtime();
@@ -177,6 +237,21 @@ async function initSupabase() {
         supabaseClient = null;
     }
     updateNetworkStatus();
+}
+
+async function fetchSupabaseUsers() {
+    if (!supabaseClient || !navigator.onLine) return;
+    const { data, error } = await supabaseClient
+        .from('app_users')
+        .select('*')
+        .order('created_at', { ascending: true });
+
+    if (!error && Array.isArray(data) && data.length > 0) {
+        saveLocalUsers(data.map(dbRowToUser));
+        if (currentUser && currentUser.role === 'admin') {
+            renderAdminUsers();
+        }
+    }
 }
 
 async function fetchSupabaseQueue() {
@@ -188,10 +263,12 @@ async function fetchSupabaseQueue() {
         .limit(100);
 
     if (!error && Array.isArray(data)) {
-        const mapped = data.map(dbRowToItem);
-        saveQueue(mapped);
-        if (currentRole === 'coadmin') {
+        saveQueue(data.map(dbRowToItem));
+        if (currentUser && currentUser.role === 'coadmin') {
             renderCoAdminQueue();
+        }
+        if (currentUser && currentUser.role === 'admin') {
+            renderAdminStats();
         }
     }
 }
@@ -203,16 +280,23 @@ function subscribeRealtime() {
     }
 
     realtimeChannel = supabaseClient
-        .channel('itineraries-realtime')
+        .channel('dpwh-realtime')
         .on(
             'postgres_changes',
             { event: '*', schema: 'public', table: 'itineraries' },
             (payload) => {
                 fetchSupabaseQueue();
-                if (payload.eventType === 'INSERT' && currentRole === 'coadmin') {
+                if (payload.eventType === 'INSERT' && currentUser && currentUser.role === 'coadmin') {
                     const name = payload.new && payload.new.requestor_name ? payload.new.requestor_name : 'User';
                     showToast(`New itinerary received from ${name}!`);
                 }
+            }
+        )
+        .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'app_users' },
+            () => {
+                fetchSupabaseUsers();
             }
         )
         .subscribe();
@@ -233,6 +317,293 @@ async function syncOfflineOutbox() {
         showToast(`Synced ${rows.length} offline itinerary(s) to Supabase!`);
         await fetchSupabaseQueue();
     }
+}
+
+/* --------------------------------------------------------------------------
+   Authentication (Login / Logout / Role-Based View)
+   -------------------------------------------------------------------------- */
+
+function restoreSession() {
+    try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (raw) {
+            currentUser = JSON.parse(raw);
+            renderRoleView();
+            return;
+        }
+    } catch {
+        // Ignore
+    }
+    showLoginPage();
+}
+
+function showLoginPage() {
+    document.getElementById('loginPage').classList.remove('hidden');
+    document.getElementById('appShell').classList.add('hidden');
+}
+
+async function handleLogin(event) {
+    event.preventDefault();
+    const username = (document.getElementById('loginUsername').value || '').trim().toLowerCase();
+    const password = document.getElementById('loginPassword').value || '';
+    const errEl = document.getElementById('loginError');
+    errEl.classList.add('hidden');
+
+    if (!username || !password) {
+        errEl.innerText = 'Please enter your username and password.';
+        errEl.classList.remove('hidden');
+        return;
+    }
+
+    // Refresh users from Supabase if online
+    if (supabaseClient && navigator.onLine) {
+        await fetchSupabaseUsers();
+    }
+
+    const users = getLocalUsers();
+    const matched = users.find(
+        (u) => u.username.toLowerCase() === username && u.password === password
+    );
+
+    if (!matched) {
+        errEl.innerText = 'Invalid username or password.';
+        errEl.classList.remove('hidden');
+        return;
+    }
+
+    if (!matched.isActive) {
+        errEl.innerText = 'This account has been disabled by the Admin.';
+        errEl.classList.remove('hidden');
+        return;
+    }
+
+    currentUser = {
+        id: matched.id,
+        fullName: matched.fullName,
+        username: matched.username,
+        role: matched.role
+    };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+
+    document.getElementById('loginUsername').value = '';
+    document.getElementById('loginPassword').value = '';
+
+    renderRoleView();
+    showToast(`Welcome, ${currentUser.fullName}!`);
+}
+
+function handleLogout() {
+    currentUser = null;
+    localStorage.removeItem(SESSION_KEY);
+    showLoginPage();
+}
+
+function togglePasswordVisibility() {
+    const input = document.getElementById('loginPassword');
+    const icon = document.getElementById('eyeIcon');
+    if (input.type === 'password') {
+        input.type = 'text';
+        icon.className = 'ph-bold ph-eye-slash text-slate-500';
+    } else {
+        input.type = 'password';
+        icon.className = 'ph-bold ph-eye text-slate-500';
+    }
+}
+
+function renderRoleView() {
+    if (!currentUser) {
+        showLoginPage();
+        return;
+    }
+
+    document.getElementById('loginPage').classList.add('hidden');
+    document.getElementById('appShell').classList.remove('hidden');
+
+    const roleLabels = {
+        admin: 'Admin',
+        coadmin: 'Co-Admin (Print)',
+        user: 'User (Generate)'
+    };
+
+    document.getElementById('headerUserName').innerText = currentUser.fullName;
+    document.getElementById('headerUserRole').innerText = roleLabels[currentUser.role] || currentUser.role;
+
+    const adminPage = document.getElementById('adminPage');
+    const workspacePage = document.getElementById('workspacePage');
+    const userPane = document.getElementById('userControlPane');
+    const coAdminPane = document.getElementById('coAdminPane');
+    const modeTabsBar = document.getElementById('modeTabsBar');
+    const btnPrintHeader = document.getElementById('btnPrintHeader');
+
+    if (currentUser.role === 'admin') {
+        adminPage.classList.remove('hidden');
+        workspacePage.classList.add('hidden');
+        modeTabsBar.classList.add('hidden');
+        btnPrintHeader.classList.add('hidden');
+        renderAdminUsers();
+        renderAdminStats();
+    } else if (currentUser.role === 'coadmin') {
+        adminPage.classList.add('hidden');
+        workspacePage.classList.remove('hidden');
+        userPane.classList.add('hidden');
+        coAdminPane.classList.remove('hidden');
+        modeTabsBar.classList.add('hidden');
+        btnPrintHeader.classList.remove('hidden');
+        renderCoAdminQueue();
+        fetchSupabaseQueue();
+    } else {
+        // user role (Generator)
+        adminPage.classList.add('hidden');
+        workspacePage.classList.remove('hidden');
+        userPane.classList.remove('hidden');
+        coAdminPane.classList.add('hidden');
+        modeTabsBar.classList.remove('hidden');
+        btnPrintHeader.classList.add('hidden');
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Admin Page: Account Management
+   -------------------------------------------------------------------------- */
+
+function renderAdminStats() {
+    const users = getLocalUsers();
+    const queue = getQueue();
+    document.getElementById('statTotalUsers').innerText = users.length;
+    document.getElementById('statPendingPrint').innerText = queue.filter((i) => i.status === 'pending').length;
+    document.getElementById('statPrinted').innerText = queue.filter((i) => i.status === 'printed').length;
+}
+
+async function createUserAccount(event) {
+    event.preventDefault();
+    const fullName = (document.getElementById('newAccName').value || '').trim();
+    const username = (document.getElementById('newAccUsername').value || '').trim().toLowerCase();
+    const password = document.getElementById('newAccPassword').value || '';
+    const role = document.getElementById('newAccRole').value;
+
+    if (!fullName || !username || !password) {
+        showToast('Please complete all account fields.', 'error');
+        return;
+    }
+
+    const users = getLocalUsers();
+    if (users.some((u) => u.username.toLowerCase() === username)) {
+        showToast('Username already exists.', 'error');
+        return;
+    }
+
+    const newUser = {
+        id: 'USR-' + Date.now().toString(36).toUpperCase(),
+        createdAt: new Date().toISOString(),
+        fullName,
+        username,
+        password,
+        role,
+        isActive: true
+    };
+
+    users.push(newUser);
+    saveLocalUsers(users);
+
+    if (supabaseClient && navigator.onLine) {
+        const { error } = await supabaseClient.from('app_users').insert([userToDbRow(newUser)]);
+        if (error) {
+            showToast('Saved locally, but Supabase sync failed: ' + error.message, 'error');
+        } else {
+            showToast(`Account "${username}" created & synced!`);
+        }
+    } else {
+        showToast(`Account "${username}" created locally!`);
+    }
+
+    document.getElementById('newAccName').value = '';
+    document.getElementById('newAccUsername').value = '';
+    document.getElementById('newAccPassword').value = '';
+    renderAdminUsers();
+    renderAdminStats();
+}
+
+async function toggleUserActive(id) {
+    const users = getLocalUsers();
+    const target = users.find((u) => u.id === id);
+    if (!target) return;
+
+    if (currentUser && target.id === currentUser.id) {
+        showToast('You cannot disable your own active Admin account.', 'error');
+        return;
+    }
+
+    target.isActive = !target.isActive;
+    saveLocalUsers(users);
+    renderAdminUsers();
+
+    if (supabaseClient && navigator.onLine) {
+        await supabaseClient.from('app_users').update({ is_active: target.isActive }).eq('id', id);
+    }
+}
+
+async function deleteUserAccount(id) {
+    const users = getLocalUsers();
+    const target = users.find((u) => u.id === id);
+    if (!target) return;
+
+    if (currentUser && target.id === currentUser.id) {
+        showToast('You cannot delete your own active Admin account.', 'error');
+        return;
+    }
+
+    const updated = users.filter((u) => u.id !== id);
+    saveLocalUsers(updated);
+    renderAdminUsers();
+    renderAdminStats();
+
+    if (supabaseClient && navigator.onLine) {
+        await supabaseClient.from('app_users').delete().eq('id', id);
+    }
+    showToast(`Deleted account "${target.username}".`);
+}
+
+function renderAdminUsers() {
+    const tbody = document.getElementById('adminUsersTableBody');
+    if (!tbody) return;
+
+    const users = getLocalUsers();
+    const roleBadges = {
+        admin: 'bg-purple-100 text-purple-800 border-purple-200',
+        coadmin: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        user: 'bg-blue-100 text-blue-800 border-blue-200'
+    };
+    const roleNames = {
+        admin: 'Admin',
+        coadmin: 'Co-Admin (Print)',
+        user: 'User (Generate)'
+    };
+
+    tbody.innerHTML = users.map((u) => {
+        const badge = roleBadges[u.role] || roleBadges.user;
+        const statusPill = u.isActive
+            ? '<span class="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-100 text-emerald-700">Active</span>'
+            : '<span class="px-2 py-0.5 text-[10px] font-bold rounded bg-red-100 text-red-700">Disabled</span>';
+
+        return `
+            <tr class="border-b border-slate-100 hover:bg-slate-50 text-xs">
+                <td class="py-2.5 px-3 font-bold text-slate-800">${u.fullName}</td>
+                <td class="py-2.5 px-3 font-mono text-slate-600">${u.username}</td>
+                <td class="py-2.5 px-3">
+                    <span class="px-2 py-0.5 text-[10px] font-bold rounded border ${badge}">${roleNames[u.role] || u.role}</span>
+                </td>
+                <td class="py-2.5 px-3">${statusPill}</td>
+                <td class="py-2.5 px-3 text-right space-x-1">
+                    <button onclick="toggleUserActive('${u.id}')" class="px-2 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded">
+                        ${u.isActive ? 'Disable' : 'Enable'}
+                    </button>
+                    <button onclick="deleteUserAccount('${u.id}')" class="px-2 py-1 text-[11px] font-semibold bg-red-50 hover:bg-red-100 text-red-600 rounded">
+                        Delete
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join('');
 }
 
 /* --------------------------------------------------------------------------
@@ -264,35 +635,6 @@ async function saveSupabaseSettings() {
         supabaseClient = null;
         updateNetworkStatus();
         showToast('Supabase cleared. Running in local offline mode.');
-    }
-}
-
-/* --------------------------------------------------------------------------
-   Role Switcher: User (Generator) vs Co-Admin (Printer)
-   -------------------------------------------------------------------------- */
-
-function switchRole(role) {
-    currentRole = role;
-    const btnUser = document.getElementById('btnRoleUser');
-    const btnCoAdmin = document.getElementById('btnRoleCoAdmin');
-    const userPane = document.getElementById('userControlPane');
-    const coAdminPane = document.getElementById('coAdminPane');
-    const modeTabsBar = document.getElementById('modeTabsBar');
-
-    if (role === 'user') {
-        btnUser.className = "px-3 py-1.5 text-xs font-bold rounded-md bg-blue-600 text-white shadow flex items-center gap-1.5";
-        btnCoAdmin.className = "px-3 py-1.5 text-xs font-bold rounded-md text-slate-300 hover:text-white flex items-center gap-1.5";
-        userPane.classList.remove('hidden');
-        coAdminPane.classList.add('hidden');
-        modeTabsBar.classList.remove('hidden');
-    } else {
-        btnCoAdmin.className = "px-3 py-1.5 text-xs font-bold rounded-md bg-emerald-600 text-white shadow flex items-center gap-1.5";
-        btnUser.className = "px-3 py-1.5 text-xs font-bold rounded-md text-slate-300 hover:text-white flex items-center gap-1.5";
-        userPane.classList.add('hidden');
-        coAdminPane.classList.remove('hidden');
-        modeTabsBar.classList.add('hidden');
-        renderCoAdminQueue();
-        fetchSupabaseQueue();
     }
 }
 
@@ -526,6 +868,7 @@ function buildCurrentPayload() {
         from: document.getElementById('pickerFrom').value,
         to: document.getElementById('pickerTo').value,
         purpose: document.getElementById('inputPurpose').value.trim(),
+        createdBy: currentUser ? currentUser.fullName : 'User',
         requestor: { name: reqName, title: reqTitle, raw: document.getElementById('pickerRequestor').value },
         recommender: { name: recName, title: recTitle, raw: document.getElementById('pickerRecommender').value },
         approver: { name: appName, title: appTitle, raw: document.getElementById('pickerApprover').value },
@@ -551,7 +894,6 @@ async function sendToCoAdminQueue() {
         }
     }
 
-    // Offline or Supabase unavailable: store in Offline Outbox for auto-sync
     const outbox = getOutbox();
     outbox.push(payload);
     saveOutbox(outbox);
@@ -765,6 +1107,8 @@ function renderCoAdminQueue() {
                </button>`
             : '';
 
+        const senderTag = item.createdBy ? `<span class="text-[10px] text-slate-400">by ${item.createdBy}</span>` : '';
+
         return `
             <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
                 <div class="flex items-start justify-between gap-2">
@@ -772,6 +1116,7 @@ function renderCoAdminQueue() {
                         <div class="flex items-center gap-1.5 flex-wrap">
                             <span class="px-2 py-0.5 text-[10px] font-bold rounded border ${modeInfo.badgeClass}">${modeInfo.label}</span>
                             ${statusBadge}
+                            ${senderTag}
                         </div>
                         <div class="text-xs font-bold text-slate-800 mt-1">${item.requestor.name}</div>
                         <div class="text-[11px] text-slate-500">${formatDateString(item.date)} • ${item.from} - ${item.to}</div>
@@ -803,18 +1148,20 @@ function renderCoAdminQueue() {
    -------------------------------------------------------------------------- */
 
 function updateNetworkStatus() {
-    const pill = document.getElementById('netStatus');
-    if (!pill) return;
-    if (!navigator.onLine) {
-        pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span> Offline Mode';
-        pill.className = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-950 text-amber-300 border border-amber-700';
-    } else if (supabaseClient) {
-        pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Supabase Realtime';
-        pill.className = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-emerald-300 border border-slate-700';
-    } else {
-        pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-sky-400"></span> Online (Local Mode)';
-        pill.className = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-sky-300 border border-slate-700';
-    }
+    const pills = [document.getElementById('netStatus'), document.getElementById('loginNetStatus')];
+    pills.forEach((pill) => {
+        if (!pill) return;
+        if (!navigator.onLine) {
+            pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span> Offline Mode';
+            pill.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-950 text-amber-300 border border-amber-700';
+        } else if (supabaseClient) {
+            pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Supabase Realtime';
+            pill.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-emerald-300 border border-slate-700';
+        } else {
+            pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-sky-400"></span> Online (Local Mode)';
+            pill.className = 'inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-sky-300 border border-slate-700';
+        }
+    });
 }
 
 function registerPWA() {
@@ -823,6 +1170,7 @@ function registerPWA() {
     }
     window.addEventListener('online', async () => {
         updateNetworkStatus();
+        await fetchSupabaseUsers();
         await syncOfflineOutbox();
         await fetchSupabaseQueue();
     });
@@ -835,6 +1183,7 @@ function registerPWA() {
    -------------------------------------------------------------------------- */
 
 function initApp() {
+    getLocalUsers(); // Ensure default admin exists offline
     populateTownSelects();
     populatePersonSelect(document.getElementById('pickerRecommender'), ITINERARY_DATA.recommenders);
     populatePersonSelect(document.getElementById('pickerApprover'), ITINERARY_DATA.approvers);
@@ -844,6 +1193,7 @@ function initApp() {
     updateOutboxBadge();
     registerPWA();
     initSupabase();
+    restoreSession();
 }
 
 window.addEventListener('DOMContentLoaded', initApp);
