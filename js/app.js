@@ -233,7 +233,8 @@ async function initSupabase() {
         await syncOfflineOutbox();
         await fetchSupabaseQueue();
         subscribeRealtime();
-    } catch {
+    } catch (err) {
+        console.error('Supabase init failed:', err);
         supabaseClient = null;
     }
     updateNetworkStatus();
@@ -247,14 +248,18 @@ async function fetchSupabaseUsers() {
             .select('*')
             .order('created_at', { ascending: true });
 
-        if (!error && Array.isArray(data) && data.length > 0) {
+        if (error) {
+            console.error('Supabase fetch users failed:', error.message || error);
+            return;
+        }
+        if (Array.isArray(data) && data.length > 0) {
             saveLocalUsers(data.map(dbRowToUser));
             if (currentUser && currentUser.role === 'admin') {
                 renderAdminUsers();
             }
         }
-    } catch {
-        // Fallback to cached local users
+    } catch (err) {
+        console.error('Supabase fetch users error:', err);
     }
 }
 
@@ -267,7 +272,11 @@ async function fetchSupabaseQueue() {
             .order('created_at', { ascending: false })
             .limit(100);
 
-        if (!error && Array.isArray(data)) {
+        if (error) {
+            console.error('Supabase fetch queue failed:', error.message || error);
+            return;
+        }
+        if (Array.isArray(data)) {
             saveQueue(data.map(dbRowToItem));
             if (currentUser && currentUser.role === 'coadmin') {
                 renderCoAdminQueue();
@@ -276,8 +285,8 @@ async function fetchSupabaseQueue() {
                 renderAdminStats();
             }
         }
-    } catch {
-        // Fallback to cached local queue
+    } catch (err) {
+        console.error('Supabase fetch queue error:', err);
     }
 }
 
@@ -1174,7 +1183,7 @@ function updateNetworkStatus() {
 
 function registerPWA() {
     if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js').catch(() => null);
+        navigator.serviceWorker.register('./Sw.js').catch(() => null);
     }
     window.addEventListener('online', async () => {
         updateNetworkStatus();
