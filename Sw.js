@@ -6,7 +6,7 @@ const CACHE_NAME = 'dpwh-itinerary-pwa-v2';
 const CORE_ASSETS = [
     './',
     './index.html',
-    './styles.css',
+    './style.css',
     './data.js',
     './app.js',
     './manifest.json',
