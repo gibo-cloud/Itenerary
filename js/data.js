@@ -4,8 +4,8 @@
    ========================================================================== */
 
 const SUPABASE_CONFIG = {
-    url: "sb_publishable_WKzCUS0OYCkL-7H-7w9fbA_0IekmRkC",     // Paste your Supabase Project URL here (e.g. "https://xyz.supabase.co")
-    anonKey: "https://lxwwfcgjugpfvpfrsxec.supabase.co"  // Paste your Supabase anon/public key here
+    url: "https://lxwwfcgjugpfvpfrsxec.supabase.co",     // Supabase Project URL
+    anonKey: "sb_publishable_WKzCUS0OYCkL-7H-7w9fbA_0IekmRkC"  // Supabase publishable/anon key
 };
 
 const ITINERARY_DATA = {
