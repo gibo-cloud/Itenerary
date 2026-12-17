@@ -332,7 +332,8 @@
                         </div>
                         <div>
                             <label for="sigInputTitle" class="block text-xs font-semibold text-slate-600 mb-1">Designation / Title</label>
-                            <input type="text" id="sigInputTitle" placeholder="e.g. Chief, Construction Section" class="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            <textarea id="sigInputTitle" rows="3" placeholder="e.g. Officer In Charge&#10;Office of the Assistant District Engineer&#10;Concurrent Chief, Construction Section" class="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none resize-y leading-snug"></textarea>
+                            <p class="text-[10px] text-slate-400 mt-1">Press Enter to stack multiple lines under the name.</p>
                         </div>
                         <label class="flex items-center gap-2 text-xs text-slate-700 font-medium cursor-pointer select-none">
                             <input type="checkbox" id="sigInputDefault" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
@@ -636,7 +637,7 @@
                                         <div class="text-center min-w-[260px]">
                                             <div class="text-[10pt] mb-8 text-left">Very truly yours,</div>
                                             <div id="drvRequestorName" class="font-bold text-[10pt] uppercase tracking-wide">ALFREDO J. ENRIQUEZ, JR.</div>
-                                            <div id="drvRequestorTitle" class="text-[10pt]">Chief, Construction Section</div>
+                                            <div id="drvRequestorTitle" class="text-[10pt] whitespace-pre-line leading-snug">Chief, Construction Section</div>
                                         </div>
                                     </div>
 
@@ -644,7 +645,7 @@
                                         <div class="text-left min-w-[260px]">
                                             <div class="text-[10pt] font-bold mb-8 tracking-wide">RECOMMENDED BY:</div>
                                             <div id="drvRecommenderName" class="font-bold text-[10pt] uppercase tracking-wide text-center">ALMER C. FORTU</div>
-                                            <div id="drvRecommenderTitle" class="text-[10pt] text-center">Timekeeper</div>
+                                            <div id="drvRecommenderTitle" class="text-[10pt] whitespace-pre-line leading-snug text-center">Timekeeper</div>
                                         </div>
                                     </div>
 
@@ -652,7 +653,7 @@
                                         <div class="text-left min-w-[260px]">
                                             <div class="text-[10pt] font-bold mb-8 tracking-wide">APPROVED BY:</div>
                                             <div id="drvApproverName" class="font-bold text-[10pt] uppercase tracking-wide text-center">ALFREDO J. ENRIQUEZ, JR.</div>
-                                            <div id="drvApproverTitle" class="text-[10pt] text-center">Chief, Construction Section</div>
+                                            <div id="drvApproverTitle" class="text-[10pt] whitespace-pre-line leading-snug text-center">Chief, Construction Section</div>
                                         </div>
                                     </div>
                                 </div>
@@ -663,7 +664,7 @@
                                         <div class="text-center min-w-[260px]">
                                             <div class="text-[10pt] mb-12 text-left">Very truly yours,</div>
                                             <div id="stfRequestorName" class="font-bold text-[10pt] uppercase tracking-wide">JHOANNA CARLA P. RITO</div>
-                                            <div id="stfRequestorTitle" class="text-[10pt]">Project Development Officer II</div>
+                                            <div id="stfRequestorTitle" class="text-[10pt] whitespace-pre-line leading-snug">Project Development Officer II</div>
                                         </div>
                                     </div>
 
@@ -671,7 +672,7 @@
                                         <div class="text-left min-w-[260px]">
                                             <div class="text-[10pt] font-bold mb-10 tracking-wide">APPROVED BY:</div>
                                             <div id="stfApproverName" class="font-bold text-[10pt] uppercase tracking-wide text-center">ALFREDO J. ENRIQUEZ, JR.</div>
-                                            <div id="stfApproverTitle" class="text-[10pt] text-center">Chief, Construction Section</div>
+                                            <div id="stfApproverTitle" class="text-[10pt] whitespace-pre-line leading-snug text-center">Chief, Construction Section</div>
                                         </div>
                                     </div>
                                 </div>
