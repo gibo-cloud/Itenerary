@@ -822,7 +822,7 @@ function renderAdminSignatories() {
         return `
             <tr class="border-b border-slate-100 hover:bg-slate-50 text-xs">
                 <td class="py-2.5 px-3 font-bold text-slate-800">${escapeHtml(item.name)}</td>
-                <td class="py-2.5 px-3 text-slate-600">${escapeHtml(item.title)}</td>
+                <td class="py-2.5 px-3 text-slate-600 whitespace-pre-line leading-snug">${escapeHtml(item.title)}</td>
                 <td class="py-2.5 px-3">${defaultBadge}</td>
                 <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
                     <button type="button" onclick="editSignatoryEntry(${index})" class="px-2 py-1 text-[11px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 rounded">
@@ -866,7 +866,7 @@ function cancelSignatoryEdit() {
 async function saveSignatoryEntry(event) {
     event.preventDefault();
     const name = (document.getElementById('sigInputName').value || '').trim();
-    const title = (document.getElementById('sigInputTitle').value || '').trim();
+    const title = (document.getElementById('sigInputTitle').value || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join('\n');
     const isDefault = !!document.getElementById('sigInputDefault').checked;
     const editIdxRaw = document.getElementById('sigEditIndex').value;
 
@@ -1014,8 +1014,9 @@ function populatePersonSelect(selectEl, list) {
     selectEl.innerHTML = '';
     list.forEach((item) => {
         const opt = document.createElement('option');
+        const singleLineTitle = String(item.title || '').replace(/\s*\r?\n\s*/g, ', ');
         opt.value = `${item.name}|${item.title}`;
-        opt.textContent = item.label || `${item.name} - ${item.title}`;
+        opt.textContent = item.label || `${item.name} - ${singleLineTitle}`;
         if (item.default) opt.selected = true;
         selectEl.appendChild(opt);
     });
