@@ -287,6 +287,80 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Custom Requestors & Signatories Manager -->
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+                    <div>
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                            <i class="ph-bold ph-pen-nib text-blue-600"></i> Requestors &amp; Signatories Manager
+                        </h2>
+                        <p class="text-[11px] text-slate-500 mt-0.5">
+                            Add, edit, or remove requestor and signatory names and designations for all travel forms.
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="fetchSupabaseSignatories(true)" class="text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+                            <i class="ph-bold ph-arrows-clockwise"></i> Refresh
+                        </button>
+                        <button type="button" onclick="resetSignatoriesToDefault()" class="text-xs font-semibold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+                            <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset Defaults
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Category Tabs -->
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" id="sigTab_permanent" onclick="setAdminSigTab('permanent')" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-900 text-white transition">Permanent Requestors</button>
+                    <button type="button" id="sigTab_job_order" onclick="setAdminSigTab('job_order')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Job Order Requestors</button>
+                    <button type="button" id="sigTab_driver" onclick="setAdminSigTab('driver')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Driver Requestors</button>
+                    <button type="button" id="sigTab_recommenders" onclick="setAdminSigTab('recommenders')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Recommending Officers</button>
+                    <button type="button" id="sigTab_approvers" onclick="setAdminSigTab('approvers')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Approving Officers</button>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-1">
+                    <!-- Add / Edit Form -->
+                    <form onsubmit="saveSignatoryEntry(event)" class="lg:col-span-4 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 h-fit">
+                        <div class="flex items-center justify-between">
+                            <h3 id="sigFormTitle" class="text-xs font-bold uppercase tracking-wider text-slate-700">Add Entry</h3>
+                            <button type="button" id="btnCancelSigEdit" onclick="cancelSignatoryEdit()" class="hidden text-[11px] font-semibold text-slate-500 hover:text-slate-800">Cancel Edit</button>
+                        </div>
+                        <input type="hidden" id="sigEditIndex" value="">
+                        <div>
+                            <label for="sigInputName" class="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+                            <input type="text" id="sigInputName" placeholder="e.g. Alfredo J. Enriquez, Jr." class="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label for="sigInputTitle" class="block text-xs font-semibold text-slate-600 mb-1">Designation / Title</label>
+                            <input type="text" id="sigInputTitle" placeholder="e.g. Chief, Construction Section" class="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <label class="flex items-center gap-2 text-xs text-slate-700 font-medium cursor-pointer select-none">
+                            <input type="checkbox" id="sigInputDefault" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                            <span>Set as default selection</span>
+                        </label>
+                        <button type="submit" id="btnSaveSigEntry" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-2.5 rounded-lg text-xs font-bold shadow flex items-center justify-center gap-1.5 transition active:scale-95">
+                            <i class="ph-bold ph-floppy-disk"></i> Save Entry
+                        </button>
+                    </form>
+
+                    <!-- Entries Table -->
+                    <div class="lg:col-span-8 overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                                    <th class="py-2 px-3">Full Name</th>
+                                    <th class="py-2 px-3">Designation / Title</th>
+                                    <th class="py-2 px-3">Default</th>
+                                    <th class="py-2 px-3 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminSignatoriesTableBody">
+                                <!-- Populated via app.js -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- ================================================================
