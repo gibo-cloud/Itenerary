@@ -7,6 +7,7 @@ const OUTBOX_KEY = 'dpwh_offline_outbox_v1';
 const SUPABASE_CFG_KEY = 'dpwh_supabase_cfg_v1';
 const USERS_KEY = 'dpwh_users_v1';
 const SESSION_KEY = 'dpwh_session_v1';
+const SIGNATORIES_KEY = 'dpwh_signatories_v1';
 
 const DEFAULT_ADMIN = {
     id: 'USR-ADMIN-DEFAULT',
@@ -20,6 +21,7 @@ const DEFAULT_ADMIN = {
 let currentUser = null;
 let currentMode = 'permanent';
 let queueFilter = 'pending'; // 'all' | 'pending' | 'printed'
+let adminSigTab = 'permanent'; // 'permanent' | 'job_order' | 'driver' | 'recommenders' | 'approvers'
 let uploadedPhotoDataUrl = null;
 let uploadedPhotoName = '';
 
@@ -91,6 +93,65 @@ function saveLocalUsers(users) {
     } catch {
         // Ignore
     }
+}
+
+function cloneDefaultSignatories() {
+    return {
+        permanent: (ITINERARY_DATA.requestors.permanent || []).map((x) => ({ name: x.name, title: x.title, default: !!x.default })),
+        job_order: (ITINERARY_DATA.requestors.job_order || []).map((x) => ({ name: x.name, title: x.title, default: !!x.default })),
+        driver: (ITINERARY_DATA.requestors.driver || []).map((x) => ({ name: x.name, title: x.title, default: !!x.default })),
+        recommenders: (ITINERARY_DATA.recommenders || []).map((x) => ({ name: x.name, title: x.title, default: !!x.default })),
+        approvers: (ITINERARY_DATA.approvers || []).map((x) => ({ name: x.name, title: x.title, default: !!x.default }))
+    };
+}
+
+function getSignatoriesConfig() {
+    try {
+        const raw = localStorage.getItem(SIGNATORIES_KEY);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+                const defaults = cloneDefaultSignatories();
+                return {
+                    permanent: Array.isArray(parsed.permanent) && parsed.permanent.length ? parsed.permanent : defaults.permanent,
+                    job_order: Array.isArray(parsed.job_order) && parsed.job_order.length ? parsed.job_order : defaults.job_order,
+                    driver: Array.isArray(parsed.driver) && parsed.driver.length ? parsed.driver : defaults.driver,
+                    recommenders: Array.isArray(parsed.recommenders) && parsed.recommenders.length ? parsed.recommenders : defaults.recommenders,
+                    approvers: Array.isArray(parsed.approvers) && parsed.approvers.length ? parsed.approvers : defaults.approvers
+                };
+            }
+        }
+    } catch {
+        // Fallback to built-in defaults
+    }
+    return cloneDefaultSignatories();
+}
+
+function saveLocalSignatories(cfg) {
+    try {
+        localStorage.setItem(SIGNATORIES_KEY, JSON.stringify(cfg));
+    } catch {
+        showToast('Could not save signatories to local storage.', 'error');
+    }
+}
+
+function refreshAllSignatoryDropdowns() {
+    const cfg = getSignatoriesConfig();
+    const recPicker = document.getElementById('pickerRecommender');
+    const appPicker = document.getElementById('pickerApprover');
+    if (recPicker) populatePersonSelect(recPicker, cfg.recommenders);
+    if (appPicker) populatePersonSelect(appPicker, cfg.approvers);
+    populateRequestorDropdown();
+    handleSignatoryChange();
+}
+
+function escapeHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 function updatePendingBadge() {
@@ -230,6 +291,7 @@ async function initSupabase() {
     try {
         supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey);
         await fetchSupabaseUsers();
+        await fetchSupabaseSignatories();
         await syncOfflineOutbox();
         await fetchSupabaseQueue();
         subscribeRealtime();
@@ -260,6 +322,93 @@ async function fetchSupabaseUsers() {
         }
     } catch (err) {
         console.error('Supabase fetch users error:', err);
+    }
+}
+
+
+async function fetchSupabaseSignatories(showFeedback = false) {
+    if (!supabaseClient || !navigator.onLine) return;
+    try {
+        const { data, error } = await supabaseClient
+            .from('app_signatories')
+            .select('category, name, title, is_default, sort_order')
+            .order('sort_order', { ascending: true });
+
+        if (error) {
+            console.error('Supabase fetch signatories failed:', error.message || error);
+            if (showFeedback) {
+                showToast('Could not refresh signatories from Supabase.', 'error');
+            }
+            return;
+        }
+
+        if (Array.isArray(data) && data.length > 0) {
+            const grouped = { permanent: [], job_order: [], driver: [], recommenders: [], approvers: [] };
+            data.forEach((row) => {
+                if (grouped[row.category]) {
+                    grouped[row.category].push({
+                        name: row.name,
+                        title: row.title || '',
+                        default: !!row.is_default
+                    });
+                }
+            });
+            const merged = getSignatoriesConfig();
+            Object.keys(grouped).forEach((cat) => {
+                if (grouped[cat].length > 0) merged[cat] = grouped[cat];
+            });
+            saveLocalSignatories(merged);
+            refreshAllSignatoryDropdowns();
+            if (currentUser && currentUser.role === 'admin') {
+                renderAdminSignatories();
+            }
+            if (showFeedback) {
+                showToast('Signatories synced from Supabase.');
+            }
+        } else if (showFeedback) {
+            showToast('No custom signatories in Supabase yet. Using current list.');
+        }
+    } catch (err) {
+        console.error('Supabase fetch signatories error:', err);
+    }
+}
+
+async function syncCategoryToSupabase(category, list) {
+    if (!supabaseClient || !navigator.onLine) return false;
+    try {
+        const { error: delError } = await supabaseClient
+            .from('app_signatories')
+            .delete()
+            .eq('category', category);
+
+        if (delError) {
+            console.error('Supabase delete signatories failed:', delError.message || delError);
+            return false;
+        }
+
+        if (list.length === 0) return true;
+
+        const rows = list.map((entry, idx) => ({
+            id: `${category}_${idx}_${Date.now().toString(36)}`,
+            category,
+            name: entry.name,
+            title: entry.title || '',
+            is_default: !!entry.default,
+            sort_order: idx
+        }));
+
+        const { error: insError } = await supabaseClient
+            .from('app_signatories')
+            .insert(rows);
+
+        if (insError) {
+            console.error('Supabase insert signatories failed:', insError.message || insError);
+            return false;
+        }
+        return true;
+    } catch (err) {
+        console.error('Supabase sync signatories error:', err);
+        return false;
     }
 }
 
@@ -314,6 +463,13 @@ function subscribeRealtime() {
             { event: '*', schema: 'public', table: 'app_users' },
             () => {
                 fetchSupabaseUsers();
+            }
+        )
+        .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'app_signatories' },
+            () => {
+                fetchSupabaseSignatories();
             }
         )
         .subscribe();
@@ -459,6 +615,7 @@ function renderRoleView() {
         btnPrintHeader.classList.add('hidden');
         renderAdminUsers();
         renderAdminStats();
+        renderAdminSignatories();
     } else if (currentUser.role === 'coadmin') {
         adminPage.classList.add('hidden');
         workspacePage.classList.remove('hidden');
@@ -624,6 +781,200 @@ function renderAdminUsers() {
 }
 
 /* --------------------------------------------------------------------------
+   Admin Page: Custom Requestors & Signatories Manager
+   -------------------------------------------------------------------------- */
+
+function setAdminSigTab(category) {
+    adminSigTab = category;
+    ['permanent', 'job_order', 'driver', 'recommenders', 'approvers'].forEach((key) => {
+        const btn = document.getElementById(`sigTab_${key}`);
+        if (!btn) return;
+        btn.className = key === category
+            ? 'px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-900 text-white transition'
+            : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+    });
+    cancelSignatoryEdit();
+    renderAdminSignatories();
+}
+
+function renderAdminSignatories() {
+    const tbody = document.getElementById('adminSignatoriesTableBody');
+    if (!tbody) return;
+
+    const cfg = getSignatoriesConfig();
+    const list = cfg[adminSigTab] || [];
+
+    if (list.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="4" class="py-6 text-center text-xs text-slate-400">
+                    No entries yet. Use the form to add one.
+                </td>
+            </tr>`;
+        return;
+    }
+
+    tbody.innerHTML = list.map((item, index) => {
+        const defaultBadge = item.default
+            ? '<span class="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-100 text-emerald-700">Default</span>'
+            : `<button type="button" onclick="setSignatoryDefault(${index})" class="px-2 py-0.5 text-[10px] font-semibold rounded bg-slate-100 hover:bg-slate-200 text-slate-600">Set Default</button>`;
+
+        return `
+            <tr class="border-b border-slate-100 hover:bg-slate-50 text-xs">
+                <td class="py-2.5 px-3 font-bold text-slate-800">${escapeHtml(item.name)}</td>
+                <td class="py-2.5 px-3 text-slate-600">${escapeHtml(item.title)}</td>
+                <td class="py-2.5 px-3">${defaultBadge}</td>
+                <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
+                    <button type="button" onclick="editSignatoryEntry(${index})" class="px-2 py-1 text-[11px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 rounded">
+                        Edit
+                    </button>
+                    <button type="button" onclick="deleteSignatoryEntry(${index})" class="px-2 py-1 text-[11px] font-semibold bg-red-50 hover:bg-red-100 text-red-600 rounded">
+                        Delete
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function editSignatoryEntry(index) {
+    const cfg = getSignatoriesConfig();
+    const item = (cfg[adminSigTab] || [])[index];
+    if (!item) return;
+
+    document.getElementById('sigEditIndex').value = String(index);
+    document.getElementById('sigInputName').value = item.name || '';
+    document.getElementById('sigInputTitle').value = item.title || '';
+    document.getElementById('sigInputDefault').checked = !!item.default;
+    document.getElementById('sigFormTitle').innerText = 'Edit Entry';
+    document.getElementById('btnSaveSigEntry').innerHTML = '<i class="ph-bold ph-floppy-disk"></i> Update Entry';
+    document.getElementById('btnCancelSigEdit').classList.remove('hidden');
+}
+
+function cancelSignatoryEdit() {
+    const idxInput = document.getElementById('sigEditIndex');
+    if (!idxInput) return;
+    idxInput.value = '';
+    document.getElementById('sigInputName').value = '';
+    document.getElementById('sigInputTitle').value = '';
+    document.getElementById('sigInputDefault').checked = false;
+    document.getElementById('sigFormTitle').innerText = 'Add Entry';
+    document.getElementById('btnSaveSigEntry').innerHTML = '<i class="ph-bold ph-floppy-disk"></i> Save Entry';
+    document.getElementById('btnCancelSigEdit').classList.add('hidden');
+}
+
+async function saveSignatoryEntry(event) {
+    event.preventDefault();
+    const name = (document.getElementById('sigInputName').value || '').trim();
+    const title = (document.getElementById('sigInputTitle').value || '').trim();
+    const isDefault = !!document.getElementById('sigInputDefault').checked;
+    const editIdxRaw = document.getElementById('sigEditIndex').value;
+
+    if (!name || !title) {
+        showToast('Please enter both full name and designation.', 'error');
+        return;
+    }
+
+    const cfg = getSignatoriesConfig();
+    const list = cfg[adminSigTab] ? [...cfg[adminSigTab]] : [];
+
+    if (isDefault) {
+        list.forEach((entry) => { entry.default = false; });
+    }
+
+    if (editIdxRaw !== '') {
+        const idx = parseInt(editIdxRaw, 10);
+        if (idx >= 0 && idx < list.length) {
+            list[idx] = { name, title, default: isDefault };
+        }
+    } else {
+        list.push({ name, title, default: isDefault || list.length === 0 });
+    }
+
+    cfg[adminSigTab] = list;
+    saveLocalSignatories(cfg);
+    refreshAllSignatoryDropdowns();
+    renderAdminSignatories();
+    cancelSignatoryEdit();
+
+    const synced = await syncCategoryToSupabase(adminSigTab, list);
+    if (supabaseClient && navigator.onLine) {
+        showToast(synced ? 'Saved & synced to Supabase!' : 'Saved locally (Supabase sync failed — check console).', synced ? 'success' : 'error');
+    } else {
+        showToast('Saved locally!');
+    }
+}
+
+async function setSignatoryDefault(index) {
+    const cfg = getSignatoriesConfig();
+    const list = cfg[adminSigTab] ? [...cfg[adminSigTab]] : [];
+    if (index < 0 || index >= list.length) return;
+
+    list.forEach((entry, idx) => { entry.default = idx === index; });
+    cfg[adminSigTab] = list;
+    saveLocalSignatories(cfg);
+    refreshAllSignatoryDropdowns();
+    renderAdminSignatories();
+
+    const synced = await syncCategoryToSupabase(adminSigTab, list);
+    if (supabaseClient && navigator.onLine && !synced) {
+        showToast('Default updated locally (Supabase sync failed).', 'error');
+    } else {
+        showToast(`Set "${list[index].name}" as default.`);
+    }
+}
+
+async function deleteSignatoryEntry(index) {
+    const cfg = getSignatoriesConfig();
+    const list = cfg[adminSigTab] ? [...cfg[adminSigTab]] : [];
+    if (index < 0 || index >= list.length) return;
+
+    if (list.length <= 1) {
+        showToast('At least one entry must remain in this list.', 'error');
+        return;
+    }
+
+    const removed = list.splice(index, 1)[0];
+    if (removed.default && list.length > 0) {
+        list[0].default = true;
+    }
+
+    cfg[adminSigTab] = list;
+    saveLocalSignatories(cfg);
+    refreshAllSignatoryDropdowns();
+    renderAdminSignatories();
+    cancelSignatoryEdit();
+
+    const synced = await syncCategoryToSupabase(adminSigTab, list);
+    if (supabaseClient && navigator.onLine && !synced) {
+        showToast('Deleted locally (Supabase sync failed).', 'error');
+    } else {
+        showToast(`Deleted "${removed.name}".`);
+    }
+}
+
+async function resetSignatoriesToDefault() {
+    if (!confirm('Reset all requestors and signatories back to the built-in defaults?')) return;
+    const defaults = cloneDefaultSignatories();
+    saveLocalSignatories(defaults);
+    refreshAllSignatoryDropdowns();
+    renderAdminSignatories();
+    cancelSignatoryEdit();
+
+    if (supabaseClient && navigator.onLine) {
+        const categories = ['permanent', 'job_order', 'driver', 'recommenders', 'approvers'];
+        let allSynced = true;
+        for (const cat of categories) {
+            const ok = await syncCategoryToSupabase(cat, defaults[cat]);
+            if (!ok) allSynced = false;
+        }
+        showToast(allSynced ? 'Reset to defaults & synced!' : 'Reset locally (Supabase sync failed).', allSynced ? 'success' : 'error');
+    } else {
+        showToast('Reset to built-in defaults.');
+    }
+}
+
+/* --------------------------------------------------------------------------
    Supabase Settings Modal
    -------------------------------------------------------------------------- */
 
@@ -689,7 +1040,8 @@ function populateTownSelects() {
 
 function populateRequestorDropdown() {
     const picker = document.getElementById('pickerRequestor');
-    const list = ITINERARY_DATA.requestors[currentMode] || [];
+    const cfg = getSignatoriesConfig();
+    const list = cfg[currentMode] || [];
     populatePersonSelect(picker, list);
 }
 
@@ -1188,6 +1540,7 @@ function registerPWA() {
     window.addEventListener('online', async () => {
         updateNetworkStatus();
         await fetchSupabaseUsers();
+        await fetchSupabaseSignatories();
         await syncOfflineOutbox();
         await fetchSupabaseQueue();
     });
@@ -1202,8 +1555,9 @@ function registerPWA() {
 function initApp() {
     getLocalUsers(); // Ensure default admin exists offline
     populateTownSelects();
-    populatePersonSelect(document.getElementById('pickerRecommender'), ITINERARY_DATA.recommenders);
-    populatePersonSelect(document.getElementById('pickerApprover'), ITINERARY_DATA.approvers);
+    const sigCfg = getSignatoriesConfig();
+    populatePersonSelect(document.getElementById('pickerRecommender'), sigCfg.recommenders);
+    populatePersonSelect(document.getElementById('pickerApprover'), sigCfg.approvers);
     switchMode('permanent');
     updateForm();
     updatePendingBadge();
