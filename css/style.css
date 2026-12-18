@@ -25,9 +25,9 @@ body {
 /* Printable A4 Page Calibration */
 .page {
     width: 210mm;
-    height: 297mm;
+    min-height: 297mm;
     margin: 20px auto;
-    padding: 15mm 18mm 15mm 18mm;
+    padding: 12mm 16mm 12mm 16mm;
     background-color: #ffffff;
     border: 1px solid #cbd5e1;
     box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
@@ -35,7 +35,7 @@ body {
     flex-direction: column;
     justify-content: space-between;
     position: relative;
-    overflow: hidden;
+    overflow: visible;
 
     /* Base Document Font: Times New Roman, 10pt */
     font-family: 'Times New Roman', Times, serif;
@@ -112,7 +112,7 @@ body {
         box-shadow: none !important;
         width: 210mm !important;
         height: 297mm !important;
-        padding: 15mm 18mm 15mm 18mm !important;
+        padding: 12mm 16mm 12mm 16mm !important;
         break-after: page;
         page-break-after: always;
         position: relative !important;
