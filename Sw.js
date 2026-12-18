@@ -2,7 +2,7 @@
    DPWH Itinerary of Travel Generator - Service Worker (Offline-First + BgSync)
    ========================================================================== */
 
-const CACHE_NAME = 'dpwh-itinerary-pwa-v6';
+const CACHE_NAME = 'dpwh-itinerary-pwa-v7';
 const CORE_ASSETS = [
     './',
     './index.html',
