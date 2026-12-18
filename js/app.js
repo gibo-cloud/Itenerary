@@ -27,6 +27,7 @@ let uploadedPhotoName = '';
 
 let supabaseClient = null;
 let realtimeChannel = null;
+let deferredInstallPrompt = null;
 
 const BTN_INACTIVE_CLASS =
     "px-3.5 py-1.5 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 text-slate-300 hover:text-white";
@@ -167,6 +168,85 @@ function updatePendingBadge() {
     }
 }
 
+const BG_DB_NAME = 'dpwh_bg_sync_db';
+const BG_DB_VERSION = 1;
+const STORE_OUTBOX = 'outbox';
+const STORE_META = 'meta';
+
+function openBgDb() {
+    return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('IndexedDB unavailable'));
+        const req = indexedDB.open(BG_DB_NAME, BG_DB_VERSION);
+        req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(STORE_OUTBOX)) {
+                db.createObjectStore(STORE_OUTBOX, { keyPath: 'id' });
+            }
+            if (!db.objectStoreNames.contains(STORE_META)) {
+                db.createObjectStore(STORE_META, { keyPath: 'key' });
+            }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+    });
+}
+
+async function saveBgSupabaseConfig(cfg) {
+    try {
+        const db = await openBgDb();
+        await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_META, 'readwrite');
+            const store = tx.objectStore(STORE_META);
+            if (cfg && cfg.url && cfg.anonKey) {
+                store.put({ key: 'supabase_cfg', url: cfg.url, anonKey: cfg.anonKey });
+            } else {
+                store.delete('supabase_cfg');
+            }
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+    } catch {
+        // Ignore if IndexedDB is unavailable
+    }
+}
+
+async function enqueueBgSync(row) {
+    try {
+        const db = await openBgDb();
+        await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_OUTBOX, 'readwrite');
+            tx.objectStore(STORE_OUTBOX).put(row);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+        if ('serviceWorker' in navigator && 'SyncManager' in window) {
+            const reg = await navigator.serviceWorker.ready;
+            await reg.sync.register('sync-itineraries');
+        }
+    } catch {
+        // Fallback to foreground outbox sync
+    }
+}
+
+async function clearBgOutboxIds(ids) {
+    if (!Array.isArray(ids) || !ids.length) return;
+    try {
+        const db = await openBgDb();
+        await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_OUTBOX, 'readwrite');
+            const store = tx.objectStore(STORE_OUTBOX);
+            ids.forEach((id) => store.delete(id));
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+    } catch {
+        // Ignore
+    }
+}
+
 function updateOutboxBadge() {
     const outbox = getOutbox();
     const outboxPill = document.getElementById('outboxBadge');
@@ -283,6 +363,7 @@ function itemToDbRow(item) {
 
 async function initSupabase() {
     const cfg = getActiveSupabaseConfig();
+    await saveBgSupabaseConfig(cfg);
     if (!cfg.url || !cfg.anonKey || !window.supabase) {
         updateNetworkStatus();
         return;
@@ -486,6 +567,7 @@ async function syncOfflineOutbox() {
         .upsert(rows, { onConflict: 'id' });
 
     if (!error) {
+        await clearBgOutboxIds(rows.map((r) => r.id));
         saveOutbox([]);
         showToast(`Synced ${rows.length} offline itinerary(s) to Supabase!`);
         await fetchSupabaseQueue();
@@ -994,6 +1076,7 @@ async function saveSupabaseSettings() {
     const anonKey = document.getElementById('inputSbKey').value.trim();
 
     localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify({ url, anonKey }));
+    await saveBgSupabaseConfig({ url, anonKey });
     closeSupabaseModal();
 
     if (url && anonKey) {
@@ -1267,6 +1350,7 @@ async function sendToCoAdminQueue() {
     const outbox = getOutbox();
     outbox.push(payload);
     saveOutbox(outbox);
+    await enqueueBgSync(itemToDbRow(payload));
     showToast('Saved offline! Will auto-send to Co-Admin once online.');
 }
 
@@ -1534,9 +1618,44 @@ function updateNetworkStatus() {
     });
 }
 
+function isAppInstalled() {
+    return window.matchMedia('(display-mode: standalone)').matches ||
+        window.navigator.standalone === true;
+}
+
+function updateInstallButtonVisibility() {
+    const btn = document.getElementById('btnInstallApp');
+    if (!btn) return;
+    if (isAppInstalled() || !deferredInstallPrompt) {
+        btn.classList.add('hidden');
+    } else {
+        btn.classList.remove('hidden');
+    }
+}
+
+async function handleInstallApp() {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    if (outcome === 'accepted') {
+        deferredInstallPrompt = null;
+        updateInstallButtonVisibility();
+        showToast('Installing app...');
+    }
+}
+
 function registerPWA() {
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./Sw.js').catch(() => null);
+        navigator.serviceWorker.addEventListener('message', (event) => {
+            if (event.data && event.data.type === 'BG_SYNC_COMPLETE') {
+                const syncedIds = new Set(event.data.syncedIds || []);
+                const remaining = getOutbox().filter((item) => !syncedIds.has(item.id));
+                saveOutbox(remaining);
+                showToast(`Auto-synced ${syncedIds.size} itinerary(s) in background!`);
+                fetchSupabaseQueue();
+            }
+        });
     }
     window.addEventListener('online', async () => {
         updateNetworkStatus();
@@ -1546,6 +1665,17 @@ function registerPWA() {
         await fetchSupabaseQueue();
     });
     window.addEventListener('offline', updateNetworkStatus);
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        updateInstallButtonVisibility();
+    });
+    window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        updateInstallButtonVisibility();
+        showToast('App installed! You can now open it from your home screen.');
+    });
+    updateInstallButtonVisibility();
     updateNetworkStatus();
 }
 
