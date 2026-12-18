@@ -8,6 +8,8 @@ const SUPABASE_CFG_KEY = 'dpwh_supabase_cfg_v1';
 const USERS_KEY = 'dpwh_users_v1';
 const SESSION_KEY = 'dpwh_session_v1';
 const SIGNATORIES_KEY = 'dpwh_signatories_v1';
+const PRINTED_LOG_KEY = 'dpwh_printed_log_v1';
+const PENDING_STATUS_KEY = 'dpwh_pending_status_v1';
 
 const DEFAULT_ADMIN = {
     id: 'USR-ADMIN-DEFAULT',
@@ -153,6 +155,151 @@ function escapeHtml(str) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+function getLocalDateKey(dateObj = new Date()) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+function getPrintedLog() {
+    try {
+        const raw = localStorage.getItem(PRINTED_LOG_KEY);
+        return raw ? JSON.parse(raw) : [];
+    } catch {
+        return [];
+    }
+}
+
+function savePrintedLog(log) {
+    try {
+        localStorage.setItem(PRINTED_LOG_KEY, JSON.stringify(log));
+    } catch {
+        // Ignore
+    }
+}
+
+function recordPrintedLog(item) {
+    if (!item || !item.id) return;
+    const now = new Date();
+    const entry = {
+        id: item.id,
+        printedAt: now.toISOString(),
+        logDate: getLocalDateKey(now),
+        mode: item.mode,
+        requestorName: item.requestor ? item.requestor.name : 'Unknown',
+        from: item.from || '',
+        to: item.to || '',
+        travelDate: item.date || '',
+        printedBy: currentUser ? currentUser.fullName : 'Co-Admin'
+    };
+    const log = getPrintedLog().filter((e) => e.id !== item.id);
+    log.unshift(entry);
+    savePrintedLog(log);
+}
+
+function removePrintedLog(id) {
+    const log = getPrintedLog().filter((e) => e.id !== id);
+    savePrintedLog(log);
+}
+
+function getPendingStatusMap() {
+    try {
+        const raw = localStorage.getItem(PENDING_STATUS_KEY);
+        return raw ? JSON.parse(raw) : {};
+    } catch {
+        return {};
+    }
+}
+
+function setPendingStatus(id, status) {
+    const map = getPendingStatusMap();
+    map[id] = status;
+    try {
+        localStorage.setItem(PENDING_STATUS_KEY, JSON.stringify(map));
+    } catch {
+        // Ignore
+    }
+}
+
+function clearPendingStatus(id) {
+    const map = getPendingStatusMap();
+    if (!(id in map)) return;
+    delete map[id];
+    try {
+        localStorage.setItem(PENDING_STATUS_KEY, JSON.stringify(map));
+    } catch {
+        // Ignore
+    }
+}
+
+async function syncPendingStatuses() {
+    if (!supabaseClient || !navigator.onLine) return;
+    const map = getPendingStatusMap();
+    const entries = Object.entries(map);
+    if (!entries.length) return;
+    for (const [id, status] of entries) {
+        try {
+            const { error } = await supabaseClient
+                .from('itineraries')
+                .update({ status })
+                .eq('id', id);
+            if (!error) {
+                clearPendingStatus(id);
+            } else {
+                console.error('Supabase status sync failed:', error.message || error);
+            }
+        } catch (err) {
+            console.error('Supabase status sync error:', err);
+        }
+    }
+}
+
+function renderPrintedLog() {
+    const container = document.getElementById('printedLogList');
+    const badge = document.getElementById('printedTodayBadge');
+    const dateInput = document.getElementById('printedLogDate');
+    if (!container || !dateInput) return;
+
+    if (!dateInput.value) {
+        dateInput.value = getLocalDateKey();
+    }
+    const selectedDate = dateInput.value;
+    const log = getPrintedLog();
+    const filtered = log.filter((entry) => entry.logDate === selectedDate);
+
+    if (badge) badge.innerText = `${filtered.length}`;
+
+    if (filtered.length === 0) {
+        container.innerHTML = `
+            <div class="text-center py-4 px-3 text-slate-400 text-[11px] border border-dashed border-slate-200 rounded-lg">
+                No printed itineraries logged for ${escapeHtml(formatDateString(selectedDate))}.
+            </div>`;
+        return;
+    }
+
+    container.innerHTML = filtered.map((entry) => {
+        const modeInfo = ITINERARY_DATA.modes[entry.mode] || ITINERARY_DATA.modes.permanent;
+        const timeStr = entry.printedAt
+            ? new Date(entry.printedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+            : '';
+        return `
+            <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="px-1.5 py-0.5 text-[9px] font-bold rounded border ${modeInfo.badgeClass}">${modeInfo.label}</span>
+                        <span class="text-[11px] font-bold text-slate-800 truncate">${escapeHtml(entry.requestorName)}</span>
+                    </div>
+                    <div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(entry.from)} - ${escapeHtml(entry.to)} • ${escapeHtml(formatDateString(entry.travelDate))}</div>
+                </div>
+                <div class="text-right shrink-0">
+                    <div class="text-[10px] font-bold text-emerald-700">${escapeHtml(timeStr)}</div>
+                    <div class="text-[9px] text-slate-400">${escapeHtml(entry.printedBy || '')}</div>
+                </div>
+            </div>`;
+    }).join('');
 }
 
 function updatePendingBadge() {
@@ -374,6 +521,7 @@ async function initSupabase() {
         await fetchSupabaseUsers();
         await fetchSupabaseSignatories();
         await syncOfflineOutbox();
+        await syncPendingStatuses();
         await fetchSupabaseQueue();
         subscribeRealtime();
     } catch (err) {
@@ -507,9 +655,17 @@ async function fetchSupabaseQueue() {
             return;
         }
         if (Array.isArray(data)) {
-            saveQueue(data.map(dbRowToItem));
+            const pendingMap = getPendingStatusMap();
+            const mapped = data.map(dbRowToItem).map((item) => {
+                if (item.id in pendingMap) {
+                    item.status = pendingMap[item.id];
+                }
+                return item;
+            });
+            saveQueue(mapped);
             if (currentUser && currentUser.role === 'coadmin') {
                 renderCoAdminQueue();
+                renderPrintedLog();
             }
             if (currentUser && currentUser.role === 'admin') {
                 renderAdminStats();
@@ -706,6 +862,7 @@ function renderRoleView() {
         modeTabsBar.classList.add('hidden');
         btnPrintHeader.classList.remove('hidden');
         renderCoAdminQueue();
+        renderPrintedLog();
         fetchSupabaseQueue();
     } else {
         // user role (Generator)
@@ -1486,10 +1643,22 @@ async function loadQueueItemToPreview(id, triggerPrint = false) {
 
     if (triggerPrint) {
         item.status = 'printed';
+        recordPrintedLog(item);
+        setPendingStatus(item.id, 'printed');
         saveQueue(queue);
         renderCoAdminQueue();
+        renderPrintedLog();
         if (supabaseClient && navigator.onLine) {
-            supabaseClient.from('itineraries').update({ status: 'printed' }).eq('id', item.id);
+            const { error } = await supabaseClient
+                .from('itineraries')
+                .update({ status: 'printed' })
+                .eq('id', item.id);
+            if (!error) {
+                clearPendingStatus(item.id);
+            } else {
+                console.error('Supabase mark printed failed:', error.message || error);
+                showToast('Marked printed locally (Supabase update failed).', 'error');
+            }
         }
         setTimeout(() => window.print(), 150);
     }
@@ -1500,10 +1669,26 @@ async function toggleItemStatus(id) {
     const item = queue.find((q) => q.id === id);
     if (!item) return;
     item.status = item.status === 'printed' ? 'pending' : 'printed';
+    if (item.status === 'printed') {
+        recordPrintedLog(item);
+    } else {
+        removePrintedLog(item.id);
+    }
+    setPendingStatus(item.id, item.status);
     saveQueue(queue);
     renderCoAdminQueue();
+    renderPrintedLog();
     if (supabaseClient && navigator.onLine) {
-        await supabaseClient.from('itineraries').update({ status: item.status }).eq('id', item.id);
+        const { error } = await supabaseClient
+            .from('itineraries')
+            .update({ status: item.status })
+            .eq('id', item.id);
+        if (!error) {
+            clearPendingStatus(item.id);
+        } else {
+            console.error('Supabase toggle status failed:', error.message || error);
+            showToast('Status updated locally (Supabase sync failed).', 'error');
+        }
     }
 }
 
@@ -1662,6 +1847,7 @@ function registerPWA() {
         await fetchSupabaseUsers();
         await fetchSupabaseSignatories();
         await syncOfflineOutbox();
+        await syncPendingStatuses();
         await fetchSupabaseQueue();
     });
     window.addEventListener('offline', updateNetworkStatus);
